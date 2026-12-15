@@ -69,10 +69,10 @@ All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
 
 See [`antigravity-plugin/README.md`](./antigravity-plugin/README.md) for the full 5-step setup. In short:
 
-1. Copy `antigravity-plugin/` to `~/.gemini/config/plugins/discord-mcp/` (`%USERPROFILE%\.gemini\config\plugins\discord-mcp\` on Windows).
-2. Build the JAR:
-   - **Windows (PowerShell):** `./scripts/rebuild.ps1` (downloads portable Maven if missing and deploys `bin/discord-mcp.jar`).
-   - **macOS / Linux:** `mvn clean package -DskipTests` and copy `target/discord-mcp-1.0.0.jar` to `~/.gemini/config/plugins/discord-mcp/bin/discord-mcp.jar`.
+1. Copy `antigravity-plugin/` to `~/.gemini/config/plugins/discord-mcp/` (`%USERPROFILE%\.gemini\config\plugins\discord-mcp\` on Windows), or download `antigravity-plugin-discord-mcp.zip` from [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest).
+2. Download the prebuilt `discord-mcp-1.0.0.jar` from [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest) (no Maven needed), or build from source:
+   - **Windows (PowerShell):** `./scripts/rebuild.ps1` (downloads portable Maven if missing, runs unit tests, and deploys `bin/discord-mcp.jar`).
+   - **macOS / Linux:** `mvn clean package` and copy `target/discord-mcp-1.0.0.jar` to `~/.gemini/config/plugins/discord-mcp/bin/discord-mcp.jar`.
 3. Put your `DISCORD_TOKEN` (and optional `DISCORD_GUILD_ID` / guardrails) into `mcp_config.json` and enable the plugin in Antigravity.
 
 ### RRP Extensions: Usage Examples & Bot Permissions
@@ -158,7 +158,7 @@ Default MCP endpoint URL (HTTP profile): `http://localhost:8085/mcp`
 
 #### 1) Clone the repository
 ```bash
-git clone https://github.com/SaseQ/discord-mcp
+git clone https://github.com/Royal-Rats-Productions/discord-mcp
 ```
 
 #### 2) Go to the project directory
@@ -203,7 +203,7 @@ Health endpoint (Actuator): `http://localhost:8085/actuator/health`
 
 #### 1) Clone the repository
 ```bash
-git clone https://github.com/SaseQ/discord-mcp
+git clone https://github.com/Royal-Rats-Productions/discord-mcp
 ```
 
 #### 2) Build the project
