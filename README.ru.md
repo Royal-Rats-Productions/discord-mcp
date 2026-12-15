@@ -77,12 +77,12 @@
 
 Полная инструкция лежит в [`antigravity-plugin/README.md`](./antigravity-plugin/README.md). Кратко:
 
-1. Скопируй папку `antigravity-plugin/` в `~/.gemini/config/plugins/discord-mcp/` (`%USERPROFILE%\.gemini\config\plugins\discord-mcp\` на Windows) или скачай `antigravity-plugin-discord-mcp.zip` из [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest).
-2. Скачай готовый `discord-mcp-1.0.0.jar` из [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest) (Maven не нужен) или собери сам:
+1. Скопируйте папку `antigravity-plugin/` в `~/.gemini/config/plugins/discord-mcp/` (`%USERPROFILE%\.gemini\config\plugins\discord-mcp\` на Windows) или скачайте `antigravity-plugin-discord-mcp.zip` из [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest).
+2. Скачайте готовый `discord-mcp-1.0.0.jar` из [GitHub Releases](https://github.com/Royal-Rats-Productions/discord-mcp/releases/latest) (Maven не нужен) или соберите самостоятельно:
    - **Windows (PowerShell):** `./scripts/rebuild.ps1` *(сам скачает portable Maven при необходимости, прогонит тесты и положит `bin/discord-mcp.jar`)*.
-   - **macOS / Linux:** `mvn clean package` и скопируй `target/discord-mcp-1.0.0.jar` в `~/.gemini/config/plugins/discord-mcp/bin/discord-mcp.jar`.
-3. Впиши свой `DISCORD_TOKEN` (и при желании `DISCORD_GUILD_ID` / `DISCORD_WRITABLE_GUILDS`) в `mcp_config.json`.
-4. Включи плагин **Discord MCP (RRP)** в настройках плагинов Antigravity.
+   - **macOS / Linux:** `mvn clean package` и скопируйте `target/discord-mcp-1.0.0.jar` в `~/.gemini/config/plugins/discord-mcp/bin/discord-mcp.jar`.
+3. Укажите ваш `DISCORD_TOKEN` (и при желании `DISCORD_GUILD_ID` / `DISCORD_WRITABLE_GUILDS`) в `mcp_config.json`.
+4. Включите плагин **Discord MCP (RRP)** в настройках плагинов Antigravity.
 
 ### Вариант 2: Docker Compose (HTTP-режим)
 
