@@ -1,0 +1,36 @@
+<svg width="1200" height="300" viewBox="0 0 1200 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgLight" x1="0" y1="0" x2="1200" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F3F4FA"/>
+    </linearGradient>
+    <linearGradient id="accentBarLight" x1="0" y1="0" x2="1200" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5865F2"/>
+      <stop offset="50%" stop-color="#8263CE"/>
+      <stop offset="100%" stop-color="#5865F2"/>
+    </linearGradient>
+    <pattern id="gridLight" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1F2328" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="300" rx="16" fill="url(#bgLight)"/>
+  <rect width="1200" height="300" rx="16" fill="url(#gridLight)"/>
+  <rect x="1" y="1" width="1198" height="298" rx="15" stroke="#D0D7DE" stroke-width="1.5"/>
+  <rect x="0" y="294" width="1200" height="6" rx="3" fill="url(#accentBarLight)"/>
+
+  <!-- Discord MCP Vector Mark (scaled 3.2x from 41x41 -> 131.2x131.2) -->
+  <g transform="translate(88, 84) scale(3.2)">
+    <rect width="41" height="41" rx="13.6133" fill="#5865F2"/>
+    <path d="M30.8232 11.0141C28.9245 10.1415 26.8885 9.49865 24.7597 9.13045C24.7209 9.12334 24.6822 9.1411 24.6622 9.17662C24.4004 9.64309 24.1103 10.2516 23.9072 10.7299C21.6176 10.3866 19.3397 10.3866 17.097 10.7299C16.8938 10.241 16.5933 9.64309 16.3302 9.17662C16.3103 9.14229 16.2715 9.12453 16.2328 9.13045C14.1052 9.49748 12.0691 10.1404 10.1693 11.0141C10.1529 11.0212 10.1388 11.0331 10.1294 11.0484C6.26752 16.8273 5.20958 22.4641 5.72857 28.031C5.73092 28.0582 5.74618 28.0843 5.76732 28.1008C8.31529 29.975 10.7834 31.1128 13.2057 31.8669C13.2445 31.8788 13.2856 31.8646 13.3103 31.8326C13.8833 31.0489 14.394 30.2225 14.832 29.3534C14.8578 29.3025 14.8332 29.2422 14.7803 29.222C13.9702 28.9142 13.1987 28.5389 12.4566 28.1127C12.3979 28.0783 12.3932 27.9943 12.4472 27.954C12.6034 27.8368 12.7596 27.7148 12.9087 27.5917C12.9357 27.5692 12.9733 27.5645 13.005 27.5787C17.8802 29.8081 23.1581 29.8081 27.9758 27.5787C28.0075 27.5633 28.0451 27.5681 28.0732 27.5905C28.2224 27.7137 28.3785 27.8368 28.5359 27.954C28.5899 27.9943 28.5863 28.0783 28.5276 28.1127C27.7856 28.5472 27.0141 28.9142 26.2028 29.2208C26.1499 29.241 26.1264 29.3025 26.1523 29.3534C26.5996 30.2213 27.1104 31.0477 27.6728 31.8314C27.6963 31.8646 27.7386 31.8788 27.7773 31.8669C30.2114 31.1128 32.6795 29.975 35.2275 28.1008C35.2498 28.0843 35.2639 28.0594 35.2663 28.0322C35.8874 21.5962 34.2259 16.0056 30.8619 11.0496C30.8537 11.0331 30.8396 11.0212 30.8232 11.0141ZM15.56 24.6413C14.0922 24.6413 12.8829 23.2916 12.8829 21.6341C12.8829 19.9766 14.0688 18.6269 15.56 18.6269C17.0629 18.6269 18.2606 19.9884 18.2371 21.6341C18.2371 23.2916 17.0512 24.6413 15.56 24.6413ZM25.4583 24.6413C23.9906 24.6413 22.7812 23.2916 22.7812 21.6341C22.7812 19.9766 23.9671 18.6269 25.4583 18.6269C26.9613 18.6269 28.1589 19.9884 28.1355 21.6341C28.1355 23.2916 26.9613 24.6413 25.4583 24.6413Z" fill="white"/>
+    <rect x="10.7305" y="16.9766" width="19.5391" height="9.12891" fill="white"/>
+    <path d="M14.8945 20.0458L20.1429 14.7974C20.8676 14.0727 22.0425 14.0727 22.7671 14.7974C23.4918 15.522 23.4918 16.6969 22.7671 17.4216L18.8035 21.3852" stroke="#5865F2" stroke-width="0.927791" stroke-linecap="round"/>
+    <path d="M18.8594 21.3304L22.7683 17.4214C23.493 16.6968 24.6679 16.6968 25.3926 17.4214L25.4198 17.4487C26.1445 18.1734 26.1445 19.3483 25.4198 20.0729L20.6732 24.8196C20.4316 25.0612 20.4316 25.4528 20.6732 25.6943L21.6478 26.669" stroke="#5865F2" stroke-width="0.927791" stroke-linecap="round"/>
+    <path d="M21.4564 16.1094L17.5747 19.991C16.8501 20.7156 16.8501 21.8905 17.5747 22.6152C18.2994 23.3398 19.4743 23.3398 20.1989 22.6152L24.0805 18.7336" stroke="#5865F2" stroke-width="0.927791" stroke-linecap="round"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="268" y="138" fill="#1F2328" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="-1">Discord MCP</text>
+  <text x="268" y="182" fill="#57606A" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="22" font-weight="500">Royal Rats Productions Fork · Audit, Components V2 &amp; Write Guardrails</text>
+  <text x="268" y="218" fill="#6E7781" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">Based on SaseQ/discord-mcp  ·  Java 17+  ·  Spring Boot 4  ·  JDA 6.4</text>
+</svg>

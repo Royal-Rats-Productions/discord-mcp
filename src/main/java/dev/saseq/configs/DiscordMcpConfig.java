@@ -1,5 +1,8 @@
 package dev.saseq.configs;
 
+import dev.saseq.rrp.AuditService;
+import dev.saseq.rrp.GuardedToolCallbackProvider;
+import dev.saseq.rrp.RichDiscordService;
 import dev.saseq.services.DiscordService;
 import dev.saseq.services.MessageService;
 import dev.saseq.services.UserService;
@@ -17,6 +20,7 @@ import dev.saseq.services.EmojiService;
 import dev.saseq.services.ForumService;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
+import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.ChunkingFilter;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
@@ -43,8 +47,14 @@ public class DiscordMcpConfig {
                                              InviteService inviteService,
                                              ChannelPermissionService channelPermissionService,
                                              EmojiService emojiService,
-                                             ForumService forumService) {
-        return MethodToolCallbackProvider.builder().toolObjects(
+                                             ForumService forumService,
+                                             AuditService auditService,
+                                             RichDiscordService richDiscordService,
+                                             JDA jda,
+                                             @Value("${DISCORD_GUILD_ID:}") String defaultGuildId,
+                                             @Value("${DISCORD_READ_ONLY:false}") boolean readOnly,
+                                             @Value("${DISCORD_WRITABLE_GUILDS:}") String writableGuilds) {
+        ToolCallbackProvider delegate = MethodToolCallbackProvider.builder().toolObjects(
                 discordService,
                 messageService,
                 userService,
@@ -59,18 +69,24 @@ public class DiscordMcpConfig {
                 inviteService,
                 channelPermissionService,
                 emojiService,
-                forumService
+                forumService,
+                auditService,
+                richDiscordService
         ).build();
+        return new GuardedToolCallbackProvider(delegate, jda, defaultGuildId, readOnly, writableGuilds);
     }
 
     @Bean
-    public JDA jda(@Value("${DISCORD_TOKEN:}") String token) throws InterruptedException {
+    public JDA jda(@Value("${DISCORD_TOKEN:}") String token,
+                   @Value("${DISCORD_STATUS:INVISIBLE}") String statusValue) throws InterruptedException {
         if (token == null || token.isEmpty()) {
             System.err.println("ERROR: The environment variable DISCORD_TOKEN is not set. Please set it to run the application properly.");
             System.exit(1);
         }
+        OnlineStatus status = parseOnlineStatus(statusValue);
         try {
             return JDABuilder.createDefault(token)
+                    .setStatus(status)
                     .enableIntents(GatewayIntent.GUILD_MEMBERS, GatewayIntent.GUILD_VOICE_STATES, GatewayIntent.SCHEDULED_EVENTS)
                     .setMemberCachePolicy(MemberCachePolicy.ALL)
                     .setChunkingFilter(ChunkingFilter.ALL)
@@ -85,6 +101,19 @@ public class DiscordMcpConfig {
             System.exit(1);
             throw e; // unreachable (System.exit does not return), but required to satisfy the compiler
         }
+    }
+
+    private static OnlineStatus parseOnlineStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return OnlineStatus.INVISIBLE;
+        }
+        return switch (raw.trim().toUpperCase()) {
+            case "ONLINE" -> OnlineStatus.ONLINE;
+            case "IDLE" -> OnlineStatus.IDLE;
+            case "DND", "DO_NOT_DISTURB" -> OnlineStatus.DO_NOT_DISTURB;
+            case "INVISIBLE", "OFFLINE" -> OnlineStatus.INVISIBLE;
+            default -> OnlineStatus.INVISIBLE;
+        };
     }
 
     private static void reportJdaStartupFailure(Throwable error) {

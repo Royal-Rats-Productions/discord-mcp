@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "discord-mcp": {
+      "command": "java",
+      "args": [
+        "-Dlogging.file.name=/ABSOLUTE/PATH/TO/discord-mcp/logs/discord-mcp.log",
+        "-jar",
+        "/ABSOLUTE/PATH/TO/discord-mcp/bin/discord-mcp.jar"
+      ],
+      "env": {
+        "DISCORD_TOKEN": "PUT_YOUR_DISCORD_BOT_TOKEN_HERE",
+        "DISCORD_GUILD_ID": "PUT_YOUR_DEFAULT_SERVER_ID_HERE",
+        "DISCORD_STATUS": "INVISIBLE",
+        "DISCORD_READ_ONLY": "false",
+        "DISCORD_WRITABLE_GUILDS": ""
+      }
+    }
+  }
+}

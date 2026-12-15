@@ -1,25 +1,109 @@
-<div align="center">
-  <img src="assets/img/Discord_MCP_full_logo.svg" width="60%" alt="DeepSeek-V3" />
-</div>
-<hr>
-<div align="center" style="line-height: 1;">
-    <a href="https://github.com/modelcontextprotocol/servers" target="_blank" style="margin: 2px;">
-        <img alt="MCP Server" src="https://badge.mcpx.dev?type=server" style="display: inline-block; vertical-align: middle;"/>
-    </a>
-    <a href="https://discord.gg/5Uvxe5jteM" target="_blank" style="margin: 2px;">
-        <img alt="Discord" src="https://img.shields.io/discord/936242526120194108?color=7389D8&label&logo=discord&logoColor=ffffff" style="display: inline-block; vertical-align: middle;"/>
-    </a>
-    <a href="https://github.com/SaseQ/discord-mcp/blob/main/LICENSE" target="_blank" style="margin: 2px;">
-        <img alt="MIT License" src="https://img.shields.io/github/license/SaseQ/discord-mcp" style="display: inline-block; vertical-align: middle;"/>
-    </a>
-</div>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/img/rrp-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/img/rrp-banner-light.svg">
+    <img alt="Discord MCP — Royal Rats Productions Fork" src="./assets/img/rrp-banner-dark.svg" width="100%">
+  </picture>
+</p>
 
+<h2 align="center">Discord MCP — RRP Fork</h2>
 
-## 📖 Description
+<p align="center">
+  An extended fork of <a href="https://github.com/SaseQ/discord-mcp"><strong>SaseQ/discord-mcp</strong></a> maintained by <strong>Royal Rats Productions (RRP)</strong> — adding one-call server snapshots, Audit Log inspection, Components V2, per-server bot profiles, stealth presence, fail-closed write guardrails, and a bundled Antigravity plugin.
+</p>
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) server for the Discord API using [(JDA)](https://jda.wiki/),
-designed to integrate Discord bots with MCP-compatible applications such as Claude, ChatGPT etc. It allows AI assistants to interact with 
-Discord by managing channels, sending messages, and retrieving server information. Ideal for building powerful Discord automation and AI-driven workflows.
+<p align="center">
+  <a href="https://royalratsproductions.com/">Royal Rats Productions</a> ·
+  <a href="https://itscrown.app/">CROWN</a> ·
+  <a href="https://royalratsproductions.com/docs/">Docs</a> ·
+  <a href="https://discord.gg/TAm6NWhEka">Discord</a> ·
+  <a href="https://github.com/SaseQ/discord-mcp">Upstream (SaseQ/discord-mcp)</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/JAVA-17%2B-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17+">
+  <img src="https://img.shields.io/badge/SPRING_BOOT-4.0-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4.0">
+  <img src="https://img.shields.io/badge/JDA-6.4-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="JDA 6.4">
+  <img src="https://img.shields.io/badge/MCP-HTTP_%2F_STDIO-8263CE?style=for-the-badge" alt="MCP HTTP / STDIO">
+  <img src="https://img.shields.io/badge/LICENSE-MIT-1F2328?style=for-the-badge" alt="MIT License">
+</p>
+
+---
+
+## Description
+
+A [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) server for the Discord API built on [JDA](https://jda.wiki/) and Spring AI, originally created by [SaseQ](https://github.com/SaseQ/discord-mcp). It allows AI assistants (Antigravity, Claude, Cursor, Codex CLI, n8n, etc.) to inspect and manage Discord servers through a Discord bot.
+
+### What this RRP fork adds
+
+All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
+
+- **One-call server auditing & multi-server visibility:**
+  - `list_servers` — list all guilds the bot is a member of, with member counts and `[DEFAULT]` marker.
+  - `get_server_snapshot` — export a full structural snapshot (metadata, roles with key permissions, categories, channels, and `permission overwrites`) in a single call.
+  - `get_audit_log` — read recent Discord Audit Log entries with optional `limit` and `actionType` filter.
+- **Rich Discord formatting & per-server branding:**
+  - `send_components_v2` — send Discord Components V2 payloads (`flags: 32768`, Containers, Sections, Thumbnails, Separators, etc.) with optional local file attachments (`attachment://<filename>`).
+  - `update_bot_guild_profile` — update the bot's per-server `nick`, `bio`, `avatar`, and `banner` via `PATCH /guilds/{guildId}/members/@me`.
+- **Stealth presence & Java-level write guardrails:**
+  - `DISCORD_STATUS` — sets JDA presence on startup (`INVISIBLE` by default; supports `ONLINE`, `IDLE`, `DO_NOT_DISTURB`, `INVISIBLE`).
+  - `DISCORD_READ_ONLY` (`true`/`false`) — fail-closed flag that blocks every mutating tool in Java.
+  - `DISCORD_WRITABLE_GUILDS` — comma-separated allowlist of guild IDs where write tools are permitted (resolves `channelId -> guildId` automatically; all other guilds stay strictly read-only).
+- **Antigravity plugin bundle & local build script:**
+  - [`antigravity-plugin/`](./antigravity-plugin/) — drop-in local plugin template for Google Antigravity (STDIO over Java, custom SVG logo, and built-in confirmation safety rules).
+  - [`scripts/rebuild.ps1`](./scripts/rebuild.ps1) — one-command Windows rebuild and deploy into the local Antigravity plugin folder.
+
+### Additional Environment Variables (RRP Fork)
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `DISCORD_STATUS` | `INVISIBLE` | Bot Gateway status on startup: `INVISIBLE`, `ONLINE`, `IDLE`, or `DO_NOT_DISTURB`. |
+| `DISCORD_READ_ONLY` | `false` | When `true`, blocks all non-read-only tools at the Java layer. |
+| `DISCORD_WRITABLE_GUILDS` | *(empty)* | Comma-separated guild IDs allowed for mutating tools. When empty, all guilds are writable (unless `DISCORD_READ_ONLY=true`). |
+
+### Google Antigravity Plugin (Quick Start)
+
+See [`antigravity-plugin/README.md`](./antigravity-plugin/README.md) for the full 5-step setup. In short:
+
+1. Copy `antigravity-plugin/` to `~/.gemini/config/plugins/discord-mcp/` (`%USERPROFILE%\.gemini\config\plugins\discord-mcp\` on Windows).
+2. Build the JAR:
+   - **Windows (PowerShell):** `./scripts/rebuild.ps1` (downloads portable Maven if missing and deploys `bin/discord-mcp.jar`).
+   - **macOS / Linux:** `mvn clean package -DskipTests` and copy `target/discord-mcp-1.0.0.jar` to `~/.gemini/config/plugins/discord-mcp/bin/discord-mcp.jar`.
+3. Put your `DISCORD_TOKEN` (and optional `DISCORD_GUILD_ID` / guardrails) into `mcp_config.json` and enable the plugin in Antigravity.
+
+### RRP Extensions: Usage Examples & Bot Permissions
+
+#### Bot Intents & Permissions Checklist
+- **Discord Developer Portal (`Bot -> Privileged Gateway Intents`):** enable **Server Members Intent** (for member lookup and role management) and **Message Content Intent** (for `read_messages` / `search_messages`).
+- **Audit Log:** `get_audit_log` requires the **View Audit Log** permission on the target server.
+- **Role Hierarchy:** the bot's highest role must sit **above** any roles it creates, edits, or assigns.
+- **Safety tip for production servers:** set `DISCORD_WRITABLE_GUILDS=<dev_guild_id>` so the bot can freely audit production servers while write calls remain blocked at the Java layer outside your dev server.
+
+#### Example: `send_components_v2` (with local attachment)
+Pass a JSON array of Components V2 objects in `componentsJson` and optional comma-separated local file paths in `filePaths` (referenced inside components via `attachment://<filename>`):
+
+```json
+{
+  "channelId": "123456789012345678",
+  "filePaths": "/path/to/logo.png",
+  "componentsJson": "[{\"type\":17,\"accent_color\":8545230,\"components\":[{\"type\":9,\"components\":[{\"type\":10,\"content\":\"### Server Rules\\nPlease read before posting.\"}],\"accessory\":{\"type\":11,\"media\":{\"url\":\"attachment://logo.png\"}}},{\"type\":14,\"divider\":true,\"spacing\":1},{\"type\":10,\"content\":\"- Be respectful\\n- Follow channel topics\"}]}]"
+}
+```
+
+#### Example: `update_bot_guild_profile`
+Customize the bot's per-server nickname, bio (max 190 chars), avatar, or banner without affecting other servers. Pass `"__CLEAR__"` for any field to reset it back to default:
+
+```json
+{
+  "guildId": "123456789012345678",
+  "nick": "Server Ops",
+  "bio": "Automated server audit & setup assistant.",
+  "avatarPath": "/path/to/avatar.png",
+  "bannerPath": "__CLEAR__"
+}
+```
+
+---
 
 
 ## 🔬 Installation
@@ -423,8 +507,19 @@ Remote MCP Connector:
 - [`edit_emoji`](): Edit an existing emoji's name or role restrictions
 - [`delete_emoji`](): Permanently delete a custom emoji from the server
 
->If `DISCORD_GUILD_ID` is set, the `guildId` parameter becomes optional for all tools above.
+#### RRP Fork Extensions (Audit, Components V2 & Bot Profile)
+- [`list_servers`](): List all Discord servers the bot is currently a member of (with `[DEFAULT]` marker)
+- [`get_server_snapshot`](): Export a full structural snapshot of a server (roles, key permissions, categories, channels, and permission overwrites) in one call
+- [`get_audit_log`](): Read recent Discord server Audit Log entries with optional limit and `actionType` filter
+- [`send_components_v2`](): Send a Discord Components V2 message (`flags: 32768`) with optional local file attachments
+- [`update_bot_guild_profile`](): Update the bot's per-server `nick`, `bio`, `avatar`, and `banner`
 
-<hr>
+> If `DISCORD_GUILD_ID` is set, the `guildId` parameter becomes optional for all tools above.
 
-A more detailed examples can be found in the [Wiki](https://github.com/SaseQ/discord-mcp/wiki).
+---
+
+## Upstream & License
+
+- **Upstream project:** [SaseQ/discord-mcp](https://github.com/SaseQ/discord-mcp) (original Wiki and examples: [SaseQ/discord-mcp Wiki](https://github.com/SaseQ/discord-mcp/wiki)).
+- **License:** [MIT License](./LICENSE) — original copyright and license notices are preserved in full.
+- **Maintained fork:** [Royal Rats Productions (RRP)](https://github.com/Royal-Rats-Productions).

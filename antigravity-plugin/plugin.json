@@ -1,0 +1,14 @@
+{
+  "name": "discord-mcp",
+  "displayName": "Discord MCP (RRP)",
+  "description": "Local Discord MCP server (Royal Rats Productions fork of SaseQ/discord-mcp) with server snapshots, Audit Log, Components V2, per-server bot profiles, and write guardrails.",
+  "logo": "assets/logo.svg",
+  "version": "1.0.0",
+  "repository": "https://github.com/Royal-Rats-Productions/discord-mcp",
+  "disabled": true,
+  "suggestedPrompts": [
+    "Export a full structural snapshot of my Discord server (roles, categories, channels, permissions)",
+    "Review recent Audit Log entries and summarize what changed",
+    "Propose a clean category, channel, and role permission layout for this server"
+  ]
+}

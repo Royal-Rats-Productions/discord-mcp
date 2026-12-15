@@ -50,3 +50,6 @@ AGENTS.md
 ai-docs/
 issues/
 wiki/
+
+# Local portable build tools
+.tools/
