@@ -4,7 +4,8 @@
 #>
 param(
   [string]$PluginBinDir = "$env:USERPROFILE\.gemini\config\plugins\discord-mcp\bin",
-  [switch]$SkipDeploy
+  [switch]$SkipDeploy,
+  [switch]$SkipTests
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,7 +29,9 @@ if (-not (Test-Path $mvnCmd)) {
 Push-Location $repoRoot
 try {
   Write-Host "Building discord-mcp JAR..." -ForegroundColor Cyan
-  & $mvnCmd clean package -DskipTests -B
+  $mvnArgs = @("clean", "package", "-B")
+  if ($SkipTests) { $mvnArgs += "-DskipTests" }
+  & $mvnCmd @mvnArgs
   if ($LASTEXITCODE -ne 0) {
     throw "Maven build failed with exit code $LASTEXITCODE"
   }

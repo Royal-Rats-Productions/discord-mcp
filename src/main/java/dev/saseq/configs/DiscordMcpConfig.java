@@ -103,7 +103,7 @@ public class DiscordMcpConfig {
         }
     }
 
-    private static OnlineStatus parseOnlineStatus(String raw) {
+    public static OnlineStatus parseOnlineStatus(String raw) {
         if (raw == null || raw.isBlank()) {
             return OnlineStatus.INVISIBLE;
         }

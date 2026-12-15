@@ -63,8 +63,11 @@ public class GuardedToolCallbackProvider implements ToolCallbackProvider {
             "get_emoji_details"
     );
 
-    private static final Pattern GUILD_ID_PATTERN = Pattern.compile("\"guildId\"\\s*:\\s*\"([^\"]+)\"");
-    private static final Pattern CHANNEL_ID_PATTERN = Pattern.compile("\"channelId\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern GUILD_ID_PATTERN = Pattern.compile("\"(?:guildId|serverId)\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern CHANNEL_ID_PATTERN = Pattern.compile("\"(?:channelId|forumChannelId)\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern CATEGORY_ID_PATTERN = Pattern.compile("\"categoryId\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern THREAD_ID_PATTERN = Pattern.compile("\"(?:threadId|postId)\"\\s*:\\s*\"([^\"]+)\"");
+    private static final Pattern ROLE_ID_PATTERN = Pattern.compile("\"roleId\"\\s*:\\s*\"([^\"]+)\"");
 
     private final ToolCallback[] wrappedCallbacks;
 
@@ -190,9 +193,22 @@ public class GuardedToolCallbackProvider implements ToolCallbackProvider {
                     if (tc != null) {
                         return tc.getGuild().getId();
                     }
-                    // Channel ID was explicitly supplied (could be a DM or unknown channel);
-                    // do not silently fall back to defaultGuildId.
                     return null;
+                }
+                Matcher catm = CATEGORY_ID_PATTERN.matcher(toolInput);
+                if (catm.find()) {
+                    var cat = jda.getCategoryById(catm.group(1).trim());
+                    return cat != null ? cat.getGuild().getId() : null;
+                }
+                Matcher tm = THREAD_ID_PATTERN.matcher(toolInput);
+                if (tm.find()) {
+                    var tc = jda.getThreadChannelById(tm.group(1).trim());
+                    return tc != null ? tc.getGuild().getId() : null;
+                }
+                Matcher rm = ROLE_ID_PATTERN.matcher(toolInput);
+                if (rm.find()) {
+                    var role = jda.getRoleById(rm.group(1).trim());
+                    return role != null ? role.getGuild().getId() : null;
                 }
             }
             return (defaultGuildId != null && !defaultGuildId.isBlank()) ? defaultGuildId.trim() : null;

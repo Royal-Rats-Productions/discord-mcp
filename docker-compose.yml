@@ -3,14 +3,17 @@ services:
     container_name: discord-mcp
     build:
       context: .
-    image: saseq/discord-mcp:latest
+    image: rrp/discord-mcp:local
     restart: unless-stopped
     ports:
-      - "8085:8085"
+      - "127.0.0.1:8085:8085"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-http}
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      DISCORD_STATUS: ${DISCORD_STATUS:-INVISIBLE}
+      DISCORD_READ_ONLY: ${DISCORD_READ_ONLY:-false}
+      DISCORD_WRITABLE_GUILDS: ${DISCORD_WRITABLE_GUILDS:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8085/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 30s

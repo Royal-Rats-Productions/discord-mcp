@@ -78,7 +78,7 @@ public class RichDiscordService {
                 StringBuilder attachmentsJson = new StringBuilder("[");
                 for (int i = 0; i < files.size(); i++) {
                     if (i > 0) attachmentsJson.append(",");
-                    String name = files.get(i).getFileName().toString();
+                    String name = sanitizeFilename(files.get(i).getFileName().toString());
                     attachmentsJson.append("{\"id\":").append(i)
                             .append(",\"filename\":").append(jsonString(name)).append("}");
                 }
@@ -205,11 +205,11 @@ public class RichDiscordService {
 
         for (int i = 0; i < files.size(); i++) {
             Path file = files.get(i);
-            String filename = file.getFileName().toString();
+            String filename = sanitizeFilename(file.getFileName().toString());
             String mime = detectMimeType(filename);
             out.write(("--" + boundary + crlf).getBytes(StandardCharsets.UTF_8));
             out.write(("Content-Disposition: form-data; name=\"files[" + i + "]\"; filename=\""
-                    + filename.replace("\"", "_") + "\"" + crlf).getBytes(StandardCharsets.UTF_8));
+                    + filename + "\"" + crlf).getBytes(StandardCharsets.UTF_8));
             out.write(("Content-Type: " + mime + crlf + crlf).getBytes(StandardCharsets.UTF_8));
             out.write(Files.readAllBytes(file));
             out.write(crlf.getBytes(StandardCharsets.UTF_8));
@@ -231,6 +231,10 @@ public class RichDiscordService {
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read image file '" + pathStr + "': " + e.getMessage(), e);
         }
+    }
+
+    private static String sanitizeFilename(String filename) {
+        return filename.replace("\"", "_").replace("\r", "_").replace("\n", "_");
     }
 
     private static String detectMimeType(String filename) {

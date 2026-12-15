@@ -108,6 +108,11 @@ Customize the bot's per-server nickname, bio (max 190 chars), avatar, or banner 
 
 ## 🔬 Installation
 
+> [!WARNING]
+> **Security & Image Notice:**
+> - The HTTP `/mcp` endpoint has **no built-in authentication**. Keep it bound to `127.0.0.1:8085` (as configured in `docker-compose.yml`) or place it behind an authenticated reverse proxy if exposed remotely.
+> - The prebuilt `saseq/discord-mcp:latest` Docker Hub image tracks the upstream repo and **does not include RRP fork extensions**. To run this fork in Docker, build locally with `docker compose up -d --build`.
+
 ### ► 🐳 Docker Installation (Recommended)
 
 > [!NOTE]
