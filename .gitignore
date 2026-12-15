@@ -40,6 +40,7 @@ build/
 ## Claude
 .claude
 AGENTS.md
+!antigravity-plugin/rules/AGENTS.md
 
 # Local runtime secrets
 .env
