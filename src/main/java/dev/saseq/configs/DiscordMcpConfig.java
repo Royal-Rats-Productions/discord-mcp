@@ -112,7 +112,11 @@ public class DiscordMcpConfig {
             case "IDLE" -> OnlineStatus.IDLE;
             case "DND", "DO_NOT_DISTURB" -> OnlineStatus.DO_NOT_DISTURB;
             case "INVISIBLE", "OFFLINE" -> OnlineStatus.INVISIBLE;
-            default -> OnlineStatus.INVISIBLE;
+            default -> {
+                System.err.println("WARN: Unknown DISCORD_STATUS='" + raw.trim()
+                        + "'. Falling back to INVISIBLE (supported: INVISIBLE, ONLINE, IDLE, DO_NOT_DISTURB).");
+                yield OnlineStatus.INVISIBLE;
+            }
         };
     }
 

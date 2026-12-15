@@ -54,7 +54,7 @@ All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
   - `DISCORD_READ_ONLY` (`true`/`false`) — fail-closed flag that blocks every mutating tool in Java.
   - `DISCORD_WRITABLE_GUILDS` — comma-separated allowlist of guild IDs where write tools are permitted (resolves `channelId -> guildId` automatically; all other guilds stay strictly read-only).
 - **Antigravity plugin bundle & local build script:**
-  - [`antigravity-plugin/`](./antigravity-plugin/) — drop-in local plugin template for Google Antigravity (STDIO over Java, custom SVG logo, and built-in confirmation safety rules).
+  - [`antigravity-plugin/`](./antigravity-plugin/) — ready-to-use local plugin template for Google Antigravity (STDIO over Java, custom SVG logo, and built-in confirmation safety rules).
   - [`scripts/rebuild.ps1`](./scripts/rebuild.ps1) — one-command Windows rebuild and deploy into the local Antigravity plugin folder.
 
 ### Additional Environment Variables (RRP Fork)
