@@ -1,0 +1,13 @@
+name: Discord Notification
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  notify:
+    uses: Royal-Rats-Productions/.github/.github/workflows/discord-notify.yml@main
+    secrets:
+      DISCORD_WEBHOOK_RU: ${{ secrets.DISCORD_WEBHOOK_RU }}
+      DISCORD_WEBHOOK_EN: ${{ secrets.DISCORD_WEBHOOK_EN }}

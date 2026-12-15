@@ -9,6 +9,10 @@
 <h2 align="center">Discord MCP — RRP Fork</h2>
 
 <p align="center">
+  <strong>English</strong> · <a href="./README.ru.md">Русский</a>
+</p>
+
+<p align="center">
   An extended fork of <a href="https://github.com/SaseQ/discord-mcp"><strong>SaseQ/discord-mcp</strong></a> maintained by <strong>Royal Rats Productions (RRP)</strong> — adding one-call server snapshots, Audit Log inspection, Components V2, per-server bot profiles, stealth presence, fail-closed write guardrails, and a bundled Antigravity plugin.
 </p>
 
