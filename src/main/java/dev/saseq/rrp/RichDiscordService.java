@@ -2,6 +2,7 @@ package dev.saseq.rrp;
 
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -25,14 +26,14 @@ import java.util.regex.Pattern;
 @Service
 public class RichDiscordService {
 
-    private static final String DISCORD_API_BASE = "https://discord.com/api/v10";
-    private static final int IS_COMPONENTS_V2_FLAG = 32768; // 1 << 15
+    private static final String DEFAULT_DISCORD_API_BASE = "https://discord.com/api/v10";
+    static final int IS_COMPONENTS_V2_FLAG = 32768; // 1 << 15
     private static final String CLEAR_SENTINEL = "__CLEAR__";
     private static final Pattern ID_FIELD_PATTERN = Pattern.compile("\"id\"\\s*:\\s*\"(\\d+)\"");
+    private static final Pattern SNOWFLAKE_PATTERN = Pattern.compile("^\\d{1,30}$");
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(15))
-            .build();
+    private final HttpClient httpClient;
+    private final String apiBase;
 
     @Value("${DISCORD_TOKEN:}")
     private String botToken;
@@ -40,79 +41,120 @@ public class RichDiscordService {
     @Value("${DISCORD_GUILD_ID:}")
     private String defaultGuildId;
 
+    @Autowired
+    public RichDiscordService() {
+        this(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build(),
+                DEFAULT_DISCORD_API_BASE
+        );
+    }
+
+    RichDiscordService(HttpClient httpClient, String apiBase, String botToken, String defaultGuildId) {
+        this(httpClient, apiBase);
+        this.botToken = botToken;
+        this.defaultGuildId = defaultGuildId;
+    }
+
+    private RichDiscordService(HttpClient httpClient, String apiBase) {
+        this.httpClient = httpClient;
+        this.apiBase = apiBase.endsWith("/") ? apiBase.substring(0, apiBase.length() - 1) : apiBase;
+    }
+
     @Tool(
             name = "send_components_v2",
-            description = "Send a Discord Components V2 message (Container type 17, Section type 9, TextDisplay type 10, Thumbnail type 11, MediaGallery type 12, Separator type 14, etc.) with optional local file attachments referenced as attachment://<filename>"
+            description = "Send a Discord Components V2 message (Container type 17, Section type 9, TextDisplay type 10, Thumbnail type 11, MediaGallery type 12, Separator type 14, etc.) with optional local file attachments referenced as attachment://<filename>. Provide either componentsJson or componentsFilePath."
     )
     public String sendComponentsV2(
             @ToolParam(description = "Target Discord channel or thread ID") String channelId,
-            @ToolParam(description = "JSON array of Discord Components V2 objects, e.g. [{\"type\":17,\"accent_color\":8545230,\"components\":[{\"type\":10,\"content\":\"Hello\"}]}]") String componentsJson,
-            @ToolParam(description = "Optional comma-separated local file paths to attach (reference them in components via attachment://<filename>)", required = false) String filePaths
+            @ToolParam(description = "JSON array of Discord Components V2 objects, e.g. [{\"type\":17,\"accent_color\":8545230,\"components\":[{\"type\":10,\"content\":\"Hello\"}]}] (omit if using componentsFilePath)", required = false) String componentsJson,
+            @ToolParam(description = "Optional comma-separated local file paths to attach (reference them in components via attachment://<filename>)", required = false) String filePaths,
+            @ToolParam(description = "Optional path to a local JSON file containing the Components V2 JSON array (alternative to componentsJson)", required = false) String componentsFilePath
     ) {
-        if (channelId == null || channelId.isBlank()) {
-            throw new IllegalArgumentException("channelId is required.");
-        }
-        if (componentsJson == null || componentsJson.isBlank()) {
-            throw new IllegalArgumentException("componentsJson is required.");
-        }
-        String trimmedComponents = componentsJson.trim();
-        if (!trimmedComponents.startsWith("[") || !trimmedComponents.endsWith("]")) {
-            throw new IllegalArgumentException("componentsJson must be a valid JSON array starting with '[' and ending with ']'.");
-        }
-
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        String trimmedComponents = resolveComponentsJson(componentsJson, componentsFilePath);
         List<Path> files = parseFilePaths(filePaths);
-        String url = DISCORD_API_BASE + "/channels/" + channelId.trim() + "/messages";
+        String url = apiBase + "/channels/" + validChannelId + "/messages";
 
-        try {
-            HttpResponse<String> response;
-            if (files.isEmpty()) {
-                String payloadJson = "{\"flags\":" + IS_COMPONENTS_V2_FLAG + ",\"components\":" + trimmedComponents + "}";
-                HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                        .timeout(Duration.ofSeconds(30))
-                        .header("Authorization", "Bot " + botToken)
-                        .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(payloadJson, StandardCharsets.UTF_8))
-                        .build();
-                response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            } else {
-                StringBuilder attachmentsJson = new StringBuilder("[");
-                for (int i = 0; i < files.size(); i++) {
-                    if (i > 0) attachmentsJson.append(",");
-                    String name = sanitizeFilename(files.get(i).getFileName().toString());
-                    attachmentsJson.append("{\"id\":").append(i)
-                            .append(",\"filename\":").append(jsonString(name)).append("}");
-                }
-                attachmentsJson.append("]");
+        HttpResponse<String> response = executeComponentsV2Request("POST", url, trimmedComponents, files, "sending");
+        Matcher m = ID_FIELD_PATTERN.matcher(response.body());
+        String messageId = m.find() ? m.group(1) : "unknown";
+        return "Components V2 message sent successfully (HTTP " + response.statusCode()
+                + "). Message ID: " + messageId + ", Channel ID: " + validChannelId;
+    }
 
-                String payloadJson = "{\"flags\":" + IS_COMPONENTS_V2_FLAG
-                        + ",\"attachments\":" + attachmentsJson
-                        + ",\"components\":" + trimmedComponents + "}";
+    @Tool(
+            name = "edit_components_v2",
+            description = "Edit an existing bot-authored Discord Components V2 message in place via PATCH /channels/{channelId}/messages/{messageId} (flags: 32768). Provide either componentsJson or componentsFilePath, plus optional filePaths to upload/replace attachments."
+    )
+    public String editComponentsV2(
+            @ToolParam(description = "Target Discord channel or thread ID") String channelId,
+            @ToolParam(description = "ID of the bot-authored message to edit") String messageId,
+            @ToolParam(description = "JSON array of Discord Components V2 objects (omit if using componentsFilePath)", required = false) String componentsJson,
+            @ToolParam(description = "Optional comma-separated local file paths to upload/replace as attachments (reference them via attachment://<filename>)", required = false) String filePaths,
+            @ToolParam(description = "Optional path to a local JSON file containing the Components V2 JSON array (alternative to componentsJson)", required = false) String componentsFilePath
+    ) {
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        String validMessageId = requireSnowflake(messageId, "messageId");
+        String trimmedComponents = resolveComponentsJson(componentsJson, componentsFilePath);
+        List<Path> files = parseFilePaths(filePaths);
+        String url = apiBase + "/channels/" + validChannelId + "/messages/" + validMessageId;
 
-                String boundary = "----DiscordMcpBoundary" + UUID.randomUUID().toString().replace("-", "");
-                byte[] body = buildMultipartBody(boundary, payloadJson, files);
+        HttpResponse<String> response = executeComponentsV2Request("PATCH", url, trimmedComponents, files, "editing");
+        return "Components V2 message edited successfully (HTTP " + response.statusCode()
+                + "). Message ID: " + validMessageId + ", Channel ID: " + validChannelId;
+    }
 
-                HttpRequest req = HttpRequest.newBuilder(URI.create(url))
-                        .timeout(Duration.ofSeconds(60))
-                        .header("Authorization", "Bot " + botToken)
-                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                        .POST(HttpRequest.BodyPublishers.ofByteArray(body))
-                        .build();
-                response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            }
+    @Tool(
+            name = "get_message_raw",
+            description = "Fetch the raw Discord API v10 JSON object for a single message (including embeds, Components V2 payloads, flags, attachments, author, and webhook_id). Useful for auditing V1 embeds or backing up V2 containers."
+    )
+    public String getMessageRaw(
+            @ToolParam(description = "Discord channel or thread ID") String channelId,
+            @ToolParam(description = "Discord message ID") String messageId
+    ) {
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        String validMessageId = requireSnowflake(messageId, "messageId");
+        String url = apiBase + "/channels/" + validChannelId + "/messages/" + validMessageId;
 
-            if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                Matcher m = ID_FIELD_PATTERN.matcher(response.body());
-                String messageId = m.find() ? m.group(1) : "unknown";
-                return "Components V2 message sent successfully (HTTP " + response.statusCode()
-                        + "). Message ID: " + messageId + ", Channel ID: " + channelId.trim();
-            }
-            throw new IllegalStateException("Discord API returned HTTP " + response.statusCode() + ": " + response.body());
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to send Components V2 message: " + e.getMessage(), e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while sending Components V2 message.", e);
+        return executeGetRequest(url, "fetching raw message");
+    }
+
+    @Tool(
+            name = "read_messages_raw",
+            description = "Fetch the raw Discord API v10 JSON array of messages from a channel or thread (including embeds, Components V2 payloads, flags, and attachments). Supports count (1-100, default 20) and mutually exclusive cursors: before, after, or around."
+    )
+    public String readMessagesRaw(
+            @ToolParam(description = "Discord channel or thread ID") String channelId,
+            @ToolParam(description = "Number of messages to retrieve (1-100, default 20)", required = false) String count,
+            @ToolParam(description = "Message ID to fetch messages before this message", required = false) String before,
+            @ToolParam(description = "Message ID to fetch messages after this message", required = false) String after,
+            @ToolParam(description = "Message ID to fetch messages around this message", required = false) String around
+    ) {
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        int limit = parseRawLimit(count);
+
+        int cursors = (isProvided(before) ? 1 : 0)
+                + (isProvided(after) ? 1 : 0)
+                + (isProvided(around) ? 1 : 0);
+        if (cursors > 1) {
+            throw new IllegalArgumentException("before, after, and around are mutually exclusive; provide only one.");
         }
+
+        StringBuilder url = new StringBuilder(apiBase)
+                .append("/channels/")
+                .append(validChannelId)
+                .append("/messages?limit=")
+                .append(limit);
+
+        if (isProvided(before)) {
+            url.append("&before=").append(requireSnowflake(before, "before"));
+        } else if (isProvided(after)) {
+            url.append("&after=").append(requireSnowflake(after, "after"));
+        } else if (isProvided(around)) {
+            url.append("&around=").append(requireSnowflake(around, "around"));
+        }
+
+        return executeGetRequest(url.toString(), "reading raw messages");
     }
 
     @Tool(
@@ -130,6 +172,7 @@ public class RichDiscordService {
         if (resolvedGuildId == null || resolvedGuildId.isBlank()) {
             throw new IllegalArgumentException("guildId is required (DISCORD_GUILD_ID is not set).");
         }
+        resolvedGuildId = requireSnowflake(resolvedGuildId, "guildId");
 
         List<String> fields = new ArrayList<>();
         if (nick != null) {
@@ -153,7 +196,7 @@ public class RichDiscordService {
         }
 
         String payload = "{" + String.join(",", fields) + "}";
-        String url = DISCORD_API_BASE + "/guilds/" + resolvedGuildId + "/members/@me";
+        String url = apiBase + "/guilds/" + resolvedGuildId + "/members/@me";
 
         try {
             HttpRequest req = HttpRequest.newBuilder(URI.create(url))
@@ -174,6 +217,149 @@ public class RichDiscordService {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while updating bot guild profile.", e);
         }
+    }
+
+    private HttpResponse<String> executeComponentsV2Request(
+            String method,
+            String url,
+            String trimmedComponents,
+            List<Path> files,
+            String actionLabel
+    ) {
+        try {
+            HttpResponse<String> response;
+            if (files.isEmpty()) {
+                String payloadJson = "{\"flags\":" + IS_COMPONENTS_V2_FLAG + ",\"components\":" + trimmedComponents + "}";
+                HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(30))
+                        .header("Authorization", "Bot " + botToken)
+                        .header("Content-Type", "application/json")
+                        .method(method, HttpRequest.BodyPublishers.ofString(payloadJson, StandardCharsets.UTF_8))
+                        .build();
+                response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            } else {
+                StringBuilder attachmentsJson = new StringBuilder("[");
+                for (int i = 0; i < files.size(); i++) {
+                    if (i > 0) attachmentsJson.append(",");
+                    String name = sanitizeFilename(files.get(i).getFileName().toString());
+                    attachmentsJson.append("{\"id\":").append(i)
+                            .append(",\"filename\":").append(jsonString(name)).append("}");
+                }
+                attachmentsJson.append("]");
+
+                String payloadJson = "{\"flags\":" + IS_COMPONENTS_V2_FLAG
+                        + ",\"attachments\":" + attachmentsJson
+                        + ",\"components\":" + trimmedComponents + "}";
+
+                String boundary = "----DiscordMcpBoundary" + UUID.randomUUID().toString().replace("-", "");
+                byte[] body = buildMultipartBody(boundary, payloadJson, files);
+
+                HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                        .timeout(Duration.ofSeconds(60))
+                        .header("Authorization", "Bot " + botToken)
+                        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                        .method(method, HttpRequest.BodyPublishers.ofByteArray(body))
+                        .build();
+                response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            }
+
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return response;
+            }
+            throw new IllegalStateException("Discord API returned HTTP " + response.statusCode() + ": " + response.body());
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed while " + actionLabel + " Components V2 message: " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while " + actionLabel + " Components V2 message.", e);
+        }
+    }
+
+    private String executeGetRequest(String url, String actionLabel) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("Authorization", "Bot " + botToken)
+                    .header("Accept", "application/json")
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return response.body();
+            }
+            throw new IllegalStateException("Discord API returned HTTP " + response.statusCode() + ": " + response.body());
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed while " + actionLabel + ": " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while " + actionLabel + ".", e);
+        }
+    }
+
+    static String resolveComponentsJson(String componentsJson, String componentsFilePath) {
+        boolean hasInline = isProvided(componentsJson);
+        boolean hasFile = isProvided(componentsFilePath);
+        if (hasInline && hasFile) {
+            throw new IllegalArgumentException("Provide either componentsJson or componentsFilePath, not both.");
+        }
+        if (!hasInline && !hasFile) {
+            throw new IllegalArgumentException("Either componentsJson or componentsFilePath is required.");
+        }
+
+        String raw;
+        if (hasFile) {
+            Path p = Path.of(componentsFilePath.trim());
+            if (!Files.isRegularFile(p)) {
+                throw new IllegalArgumentException("Components JSON file not found: " + componentsFilePath.trim());
+            }
+            try {
+                raw = Files.readString(p, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to read components JSON file '" + componentsFilePath.trim() + "': " + e.getMessage(), e);
+            }
+            if (!raw.isEmpty() && raw.charAt(0) == '\uFEFF') {
+                raw = raw.substring(1);
+            }
+        } else {
+            raw = componentsJson;
+        }
+
+        String trimmed = raw.trim();
+        if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+            throw new IllegalArgumentException("Components JSON must be a valid JSON array starting with '[' and ending with ']'.");
+        }
+        return trimmed;
+    }
+
+    static String requireSnowflake(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " is required.");
+        }
+        String trimmed = value.trim();
+        if (!SNOWFLAKE_PATTERN.matcher(trimmed).matches()) {
+            throw new IllegalArgumentException(fieldName + " must be a numeric Discord snowflake ID.");
+        }
+        return trimmed;
+    }
+
+    static int parseRawLimit(String count) {
+        if (count == null || count.isBlank()) {
+            return 20;
+        }
+        int limit;
+        try {
+            limit = Integer.parseInt(count.trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("count must be an integer between 1 and 100.");
+        }
+        if (limit < 1 || limit > 100) {
+            throw new IllegalArgumentException("count must be between 1 and 100.");
+        }
+        return limit;
+    }
+
+    private static boolean isProvided(String value) {
+        return value != null && !value.isBlank();
     }
 
     private static List<Path> parseFilePaths(String filePaths) {

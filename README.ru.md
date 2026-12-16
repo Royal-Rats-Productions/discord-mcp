@@ -46,8 +46,10 @@
   - `list_servers` — список всех серверов, на которых находится бот (с числом участников и меткой `[DEFAULT]`).
   - `get_server_snapshot` — полный структурный слепок сервера за один вызов (метаданные, роли с ключевыми правами, категории, каналы и все `permission overwrites`).
   - `get_audit_log` — чтение журнала аудита сервера с опциональным лимитом (`1–100`) и фильтром по `actionType`.
-- **Оформление и локальный профиль бота:**
-  - `send_components_v2` — отправка сообщений в формате **Discord Components V2** (`flags: 32768`, `Container`, `Section`, `Thumbnail`, `Separator` и т.д.) с опциональными локальными файлами-вложениями (`attachment://<имя_файла>`).
+- **Оформление, чтение сырого JSON и локальный профиль бота:**
+  - `send_components_v2` — отправка сообщений в формате **Discord Components V2** (`flags: 32768`, `Container`, `Section`, `Thumbnail`, `Separator` и т.д.) из строки `componentsJson` или локального файла `componentsFilePath` с опциональными вложениями (`attachment://<имя_файла>`).
+  - `edit_components_v2` — редактирование уже отправленных ботом сообщений Components V2 на месте (`PATCH`, `flags: 32768`) из JSON-строки или локального `.json` файла без переотправки и поломки ссылок.
+  - `get_message_raw` / `read_messages_raw` — выгрузка сырого Discord API v10 JSON сообщений (включая V1 `embeds`, V2 `components`, `flags`, `attachments` и `webhook_id`); обычные `read_messages` / `get_message` также выводят сводку по `embeds` и метку Components V2.
   - `update_bot_guild_profile` — смена локального профиля бота на конкретном сервере (`nick`, `bio`, `avatar`, `banner` через `PATCH /guilds/{guildId}/members/@me`).
 - **Невидимый статус и защита от записи на уровне Java:**
   - `DISCORD_STATUS` — статус бота при подключении к Gateway (`INVISIBLE` по умолчанию; поддерживаются `ONLINE`, `IDLE`, `DO_NOT_DISTURB`, `INVISIBLE`).

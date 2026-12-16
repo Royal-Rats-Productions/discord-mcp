@@ -46,8 +46,10 @@ All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
   - `list_servers` — list all guilds the bot is a member of, with member counts and `[DEFAULT]` marker.
   - `get_server_snapshot` — export a full structural snapshot (metadata, roles with key permissions, categories, channels, and `permission overwrites`) in a single call.
   - `get_audit_log` — read recent Discord Audit Log entries with optional `limit` and `actionType` filter.
-- **Rich Discord formatting & per-server branding:**
-  - `send_components_v2` — send Discord Components V2 payloads (`flags: 32768`, Containers, Sections, Thumbnails, Separators, etc.) with optional local file attachments (`attachment://<filename>`).
+- **Rich Discord formatting, raw message inspection & per-server branding:**
+  - `send_components_v2` — send Discord Components V2 payloads (`flags: 32768`, Containers, Sections, Thumbnails, Separators, etc.) from inline `componentsJson` or a local `componentsFilePath`, with optional local file attachments (`attachment://<filename>`).
+  - `edit_components_v2` — edit existing bot-authored Components V2 messages in place (`PATCH`, `flags: 32768`) from inline JSON or a local `.json` file without deleting or breaking jump links.
+  - `get_message_raw` / `read_messages_raw` — fetch raw Discord API v10 JSON for messages (full V1 `embeds`, Components V2 `components`, `flags`, `attachments`, and `webhook_id`), while standard `read_messages` / `get_message` also summarize embeds and mark V2 payloads.
   - `update_bot_guild_profile` — update the bot's per-server `nick`, `bio`, `avatar`, and `banner` via `PATCH /guilds/{guildId}/members/@me`.
 - **Stealth presence & Java-level write guardrails:**
   - `DISCORD_STATUS` — sets JDA presence on startup (`INVISIBLE` by default; supports `ONLINE`, `IDLE`, `DO_NOT_DISTURB`, `INVISIBLE`).
@@ -520,7 +522,10 @@ Remote MCP Connector:
 - [`list_servers`](): List all Discord servers the bot is currently a member of (with `[DEFAULT]` marker)
 - [`get_server_snapshot`](): Export a full structural snapshot of a server (roles, key permissions, categories, channels, and permission overwrites) in one call
 - [`get_audit_log`](): Read recent Discord server Audit Log entries with optional limit and `actionType` filter
-- [`send_components_v2`](): Send a Discord Components V2 message (`flags: 32768`) with optional local file attachments
+- [`send_components_v2`](): Send a Discord Components V2 message (`flags: 32768`) from inline `componentsJson` or `componentsFilePath` with optional local file attachments
+- [`edit_components_v2`](): Edit an existing bot-authored Discord Components V2 message in place (`PATCH`, `flags: 32768`) from inline `componentsJson` or `componentsFilePath`
+- [`get_message_raw`](): Fetch raw Discord API v10 JSON for a single message (including embeds, Components V2 payloads, flags, and `webhook_id`)
+- [`read_messages_raw`](): Fetch raw Discord API v10 JSON array of channel messages (including embeds and Components V2 payloads, supports `count` 1-100 and `before`/`after`/`around`)
 - [`update_bot_guild_profile`](): Update the bot's per-server `nick`, `bio`, `avatar`, and `banner`
 
 > If `DISCORD_GUILD_ID` is set, the `guildId` parameter becomes optional for all tools above.

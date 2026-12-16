@@ -2,6 +2,7 @@ package dev.saseq.services;
 
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.MessageHistory;
 import net.dv8tion.jda.api.entities.MessageReference;
 import net.dv8tion.jda.api.entities.MessageType;
@@ -585,15 +586,65 @@ public class MessageService {
                     ));
 
                     List<Message.Attachment> attachments = m.getAttachments();
-                    if (!attachments.isEmpty()) {
+                    if (attachments != null && !attachments.isEmpty()) {
                         sb.append("\n  Attachments:");
                         for (Message.Attachment attachment : attachments) {
                             sb.append("\n    - ").append(formatAttachmentSummary(attachment));
                         }
                     }
 
+                    List<MessageEmbed> embeds = m.getEmbeds();
+                    if (embeds != null && !embeds.isEmpty()) {
+                        sb.append("\n  Embeds (").append(embeds.size()).append("):");
+                        for (MessageEmbed embed : embeds) {
+                            sb.append("\n    - ").append(formatEmbedSummary(embed));
+                        }
+                    }
+
+                    if ((m.getFlagsRaw() & 32768L) != 0) {
+                        sb.append("\n  Components V2: [present — use get_message_raw for full JSON]");
+                    }
+
                     return sb.toString();
                 }).toList();
+    }
+
+    private String formatEmbedSummary(MessageEmbed embed) {
+        List<String> parts = new ArrayList<>();
+        if (embed.getAuthor() != null && embed.getAuthor().getName() != null && !embed.getAuthor().getName().isBlank()) {
+            parts.add("Author: " + embed.getAuthor().getName());
+        }
+        if (embed.getTitle() != null && !embed.getTitle().isBlank()) {
+            parts.add("Title: " + embed.getTitle());
+        }
+        if (embed.getUrl() != null && !embed.getUrl().isBlank()) {
+            parts.add("URL: " + embed.getUrl());
+        }
+        if (embed.getDescription() != null && !embed.getDescription().isBlank()) {
+            parts.add("Description: " + embed.getDescription());
+        }
+        List<MessageEmbed.Field> fields = embed.getFields();
+        if (fields != null && !fields.isEmpty()) {
+            StringBuilder fb = new StringBuilder("Fields: ");
+            for (int i = 0; i < fields.size(); i++) {
+                if (i > 0) fb.append(" | ");
+                MessageEmbed.Field f = fields.get(i);
+                fb.append(f.getName() != null ? f.getName() : "")
+                        .append(": ")
+                        .append(f.getValue() != null ? f.getValue() : "");
+            }
+            parts.add(fb.toString());
+        }
+        if (embed.getImage() != null && embed.getImage().getUrl() != null && !embed.getImage().getUrl().isBlank()) {
+            parts.add("Image: " + embed.getImage().getUrl());
+        }
+        if (embed.getThumbnail() != null && embed.getThumbnail().getUrl() != null && !embed.getThumbnail().getUrl().isBlank()) {
+            parts.add("Thumbnail: " + embed.getThumbnail().getUrl());
+        }
+        if (embed.getFooter() != null && embed.getFooter().getText() != null && !embed.getFooter().getText().isBlank()) {
+            parts.add("Footer: " + embed.getFooter().getText());
+        }
+        return parts.isEmpty() ? "(empty embed)" : String.join(" | ", parts);
     }
 
     private String formatFileSize(int bytes) {
