@@ -30,6 +30,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
 @Configuration
 public class DiscordMcpConfig {
     @Bean
@@ -53,27 +60,49 @@ public class DiscordMcpConfig {
                                              JDA jda,
                                              @Value("${DISCORD_GUILD_ID:}") String defaultGuildId,
                                              @Value("${DISCORD_READ_ONLY:false}") boolean readOnly,
-                                             @Value("${DISCORD_WRITABLE_GUILDS:}") String writableGuilds) {
-        ToolCallbackProvider delegate = MethodToolCallbackProvider.builder().toolObjects(
-                discordService,
-                messageService,
-                userService,
-                channelService,
-                categoryService,
-                webhookService,
-                threadService,
-                roleService,
-                moderationService,
-                voiceChannelService,
-                scheduledEventService,
-                inviteService,
-                channelPermissionService,
-                emojiService,
-                forumService,
-                auditService,
-                richDiscordService
-        ).build();
+                                             @Value("${DISCORD_WRITABLE_GUILDS:}") String writableGuilds,
+                                             @Value("${DISCORD_TOOL_GROUPS:}") String toolGroups) {
+        Map<String, List<Object>> groups = new LinkedHashMap<>();
+        groups.put("core", List.of(discordService, auditService, richDiscordService));
+        groups.put("messages", List.of(messageService));
+        groups.put("channels", List.of(channelService, categoryService, channelPermissionService, threadService, forumService));
+        groups.put("roles", List.of(roleService, userService));
+        groups.put("moderation", List.of(moderationService));
+        groups.put("webhooks", List.of(webhookService));
+        groups.put("extras", List.of(voiceChannelService, scheduledEventService, inviteService, emojiService));
+
+        Object[] selected = selectToolObjects(toolGroups, groups);
+        ToolCallbackProvider delegate = MethodToolCallbackProvider.builder()
+                .toolObjects(selected)
+                .build();
         return new GuardedToolCallbackProvider(delegate, jda, defaultGuildId, readOnly, writableGuilds);
+    }
+
+    public static Object[] selectToolObjects(String toolGroupsRaw, Map<String, List<Object>> groups) {
+        if (toolGroupsRaw == null || toolGroupsRaw.isBlank() || "all".equalsIgnoreCase(toolGroupsRaw.trim())) {
+            return groups.values().stream().flatMap(List::stream).distinct().toArray();
+        }
+        Set<Object> selected = new LinkedHashSet<>();
+        for (String raw : toolGroupsRaw.split(",")) {
+            String key = raw.trim().toLowerCase(Locale.ROOT);
+            if (key.isEmpty()) continue;
+            if ("all".equals(key)) {
+                return groups.values().stream().flatMap(List::stream).distinct().toArray();
+            }
+            List<Object> groupObjects = groups.get(key);
+            if (groupObjects != null) {
+                selected.addAll(groupObjects);
+            } else {
+                System.err.println("WARN: Unknown DISCORD_TOOL_GROUPS entry '" + key
+                        + "' (supported: " + String.join(", ", groups.keySet()) + ", all).");
+            }
+        }
+        if (selected.isEmpty()) {
+            System.err.println("WARN: No valid DISCORD_TOOL_GROUPS matched '" + toolGroupsRaw
+                    + "'. Falling back to all tool groups.");
+            return groups.values().stream().flatMap(List::stream).distinct().toArray();
+        }
+        return selected.toArray();
     }
 
     @Bean

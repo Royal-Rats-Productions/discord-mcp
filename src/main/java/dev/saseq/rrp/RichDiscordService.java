@@ -1,5 +1,9 @@
 package dev.saseq.rrp;
 
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +23,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Service
@@ -29,8 +33,16 @@ public class RichDiscordService {
     private static final String DEFAULT_DISCORD_API_BASE = "https://discord.com/api/v10";
     static final int IS_COMPONENTS_V2_FLAG = 32768; // 1 << 15
     private static final String CLEAR_SENTINEL = "__CLEAR__";
-    private static final Pattern ID_FIELD_PATTERN = Pattern.compile("\"id\"\\s*:\\s*\"(\\d+)\"");
     private static final Pattern SNOWFLAKE_PATTERN = Pattern.compile("^\\d{1,30}$");
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> NOISY_NESTED_FIELDS = Set.of(
+            "proxy_url",
+            "proxy_icon_url",
+            "placeholder",
+            "placeholder_version",
+            "content_scan_metadata",
+            "content_scan_version"
+    );
 
     private final HttpClient httpClient;
     private final String apiBase;
@@ -76,8 +88,7 @@ public class RichDiscordService {
         String url = apiBase + "/channels/" + validChannelId + "/messages";
 
         HttpResponse<String> response = executeComponentsV2Request("POST", url, trimmedComponents, files, "sending");
-        Matcher m = ID_FIELD_PATTERN.matcher(response.body());
-        String messageId = m.find() ? m.group(1) : "unknown";
+        String messageId = extractTopLevelId(response.body());
         return "Components V2 message sent successfully (HTTP " + response.statusCode()
                 + "). Message ID: " + messageId + ", Channel ID: " + validChannelId;
     }
@@ -105,30 +116,67 @@ public class RichDiscordService {
     }
 
     @Tool(
+            name = "pin_message",
+            description = "Pin a message in a Discord text, announcement, or thread channel via PUT /channels/{channelId}/pins/{messageId}."
+    )
+    public String pinMessage(
+            @ToolParam(description = "Discord channel or thread ID") String channelId,
+            @ToolParam(description = "Discord message ID to pin") String messageId
+    ) {
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        String validMessageId = requireSnowflake(messageId, "messageId");
+        String url = apiBase + "/channels/" + validChannelId + "/pins/" + validMessageId;
+
+        HttpResponse<String> response = executeSimpleRequest("PUT", url, "pinning message");
+        return "Message pinned successfully (HTTP " + response.statusCode()
+                + "). Message ID: " + validMessageId + ", Channel ID: " + validChannelId;
+    }
+
+    @Tool(
+            name = "unpin_message",
+            description = "Unpin a message in a Discord text, announcement, or thread channel via DELETE /channels/{channelId}/pins/{messageId}."
+    )
+    public String unpinMessage(
+            @ToolParam(description = "Discord channel or thread ID") String channelId,
+            @ToolParam(description = "Discord message ID to unpin") String messageId
+    ) {
+        String validChannelId = requireSnowflake(channelId, "channelId");
+        String validMessageId = requireSnowflake(messageId, "messageId");
+        String url = apiBase + "/channels/" + validChannelId + "/pins/" + validMessageId;
+
+        HttpResponse<String> response = executeSimpleRequest("DELETE", url, "unpinning message");
+        return "Message unpinned successfully (HTTP " + response.statusCode()
+                + "). Message ID: " + validMessageId + ", Channel ID: " + validChannelId;
+    }
+
+    @Tool(
             name = "get_message_raw",
-            description = "Fetch the raw Discord API v10 JSON object for a single message (including embeds, Components V2 payloads, flags, attachments, author, and webhook_id). Useful for auditing V1 embeds or backing up V2 containers."
+            description = "Fetch Discord API v10 JSON for a single message (including embeds, Components V2 payloads, flags, attachments, author, and webhook_id). Slim by default to save context tokens; set full=true for untouched Discord JSON."
     )
     public String getMessageRaw(
             @ToolParam(description = "Discord channel or thread ID") String channelId,
-            @ToolParam(description = "Discord message ID") String messageId
+            @ToolParam(description = "Discord message ID") String messageId,
+            @ToolParam(description = "When true, return untouched Discord API JSON; default false strips noisy metadata (collectibles, proxy_url, placeholders, empty arrays)", required = false) Boolean full
     ) {
         String validChannelId = requireSnowflake(channelId, "channelId");
         String validMessageId = requireSnowflake(messageId, "messageId");
         String url = apiBase + "/channels/" + validChannelId + "/messages/" + validMessageId;
 
-        return executeGetRequest(url, "fetching raw message");
+        String raw = executeGetRequest(url, "fetching raw message");
+        return Boolean.TRUE.equals(full) ? raw : slimRawJson(raw);
     }
 
     @Tool(
             name = "read_messages_raw",
-            description = "Fetch the raw Discord API v10 JSON array of messages from a channel or thread (including embeds, Components V2 payloads, flags, and attachments). Supports count (1-100, default 20) and mutually exclusive cursors: before, after, or around."
+            description = "Fetch Discord API v10 JSON array of messages from a channel or thread (including embeds, Components V2 payloads, flags, and attachments). Slim by default to save context tokens; set full=true for untouched JSON."
     )
     public String readMessagesRaw(
             @ToolParam(description = "Discord channel or thread ID") String channelId,
             @ToolParam(description = "Number of messages to retrieve (1-100, default 20)", required = false) String count,
             @ToolParam(description = "Message ID to fetch messages before this message", required = false) String before,
             @ToolParam(description = "Message ID to fetch messages after this message", required = false) String after,
-            @ToolParam(description = "Message ID to fetch messages around this message", required = false) String around
+            @ToolParam(description = "Message ID to fetch messages around this message", required = false) String around,
+            @ToolParam(description = "When true, return untouched Discord API JSON; default false strips noisy metadata to save context tokens", required = false) Boolean full
     ) {
         String validChannelId = requireSnowflake(channelId, "channelId");
         int limit = parseRawLimit(count);
@@ -154,7 +202,8 @@ public class RichDiscordService {
             url.append("&around=").append(requireSnowflake(around, "around"));
         }
 
-        return executeGetRequest(url.toString(), "reading raw messages");
+        String raw = executeGetRequest(url.toString(), "reading raw messages");
+        return Boolean.TRUE.equals(full) ? raw : slimRawJson(raw);
     }
 
     @Tool(
@@ -293,6 +342,158 @@ public class RichDiscordService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while " + actionLabel + ".", e);
+        }
+    }
+
+    private HttpResponse<String> executeSimpleRequest(String method, String url, String actionLabel) {
+        try {
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(30))
+                    .header("Authorization", "Bot " + botToken)
+                    .method(method, HttpRequest.BodyPublishers.noBody())
+                    .build();
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                return response;
+            }
+            throw new IllegalStateException("Discord API returned HTTP " + response.statusCode() + ": " + response.body());
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed while " + actionLabel + ": " + e.getMessage(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while " + actionLabel + ".", e);
+        }
+    }
+
+    static String extractTopLevelId(String jsonBody) {
+        if (jsonBody == null || jsonBody.isBlank()) {
+            return "unknown";
+        }
+        try {
+            JsonNode root = MAPPER.readTree(jsonBody);
+            JsonNode idNode = root.get("id");
+            if (idNode != null && idNode.isString() && !idNode.asString().isBlank()) {
+                return idNode.asString();
+            }
+            return "unknown";
+        } catch (RuntimeException e) {
+            return "unknown";
+        }
+    }
+
+    static String slimRawJson(String rawJson) {
+        if (rawJson == null || rawJson.isBlank()) {
+            return rawJson;
+        }
+        try {
+            JsonNode root = MAPPER.readTree(rawJson);
+            if (root.isArray()) {
+                ArrayNode slimArr = MAPPER.createArrayNode();
+                for (JsonNode item : root) {
+                    slimArr.add(item.isObject() ? slimMessageObject(item) : item);
+                }
+                return MAPPER.writeValueAsString(slimArr);
+            }
+            if (root.isObject()) {
+                return MAPPER.writeValueAsString(slimMessageObject(root));
+            }
+            return rawJson;
+        } catch (RuntimeException e) {
+            return rawJson;
+        }
+    }
+
+    private static ObjectNode slimMessageObject(JsonNode msg) {
+        ObjectNode out = MAPPER.createObjectNode();
+        copyIfPresent(msg, out, "id");
+        copyIfPresent(msg, out, "channel_id");
+        copyIfPresent(msg, out, "timestamp");
+        copyIfNonNull(msg, out, "edited_timestamp");
+        if (msg.has("flags") && msg.get("flags").asInt(0) != 0) {
+            out.set("flags", msg.get("flags"));
+        }
+        copyIfNonNull(msg, out, "webhook_id");
+        if (msg.path("pinned").asBoolean(false)) {
+            out.put("pinned", true);
+        }
+        if (msg.has("author") && msg.get("author").isObject()) {
+            JsonNode a = msg.get("author");
+            ObjectNode slimAuthor = MAPPER.createObjectNode();
+            copyIfPresent(a, slimAuthor, "id");
+            copyIfPresent(a, slimAuthor, "username");
+            copyIfNonNull(a, slimAuthor, "global_name");
+            if (a.path("bot").asBoolean(false)) {
+                slimAuthor.put("bot", true);
+            }
+            out.set("author", slimAuthor);
+        }
+        String content = msg.path("content").asString("");
+        if (!content.isEmpty()) {
+            out.put("content", content);
+        }
+        if (msg.has("embeds") && msg.get("embeds").isArray() && !msg.get("embeds").isEmpty()) {
+            out.set("embeds", stripNoisyFields(msg.get("embeds")));
+        }
+        if (msg.has("components") && msg.get("components").isArray() && !msg.get("components").isEmpty()) {
+            out.set("components", stripNoisyFields(msg.get("components")));
+        }
+        if (msg.has("attachments") && msg.get("attachments").isArray() && !msg.get("attachments").isEmpty()) {
+            ArrayNode slimAtt = MAPPER.createArrayNode();
+            for (JsonNode att : msg.get("attachments")) {
+                if (att.isObject()) {
+                    ObjectNode aOut = MAPPER.createObjectNode();
+                    copyIfPresent(att, aOut, "id");
+                    copyIfPresent(att, aOut, "filename");
+                    copyIfPresent(att, aOut, "url");
+                    copyIfPresent(att, aOut, "size");
+                    copyIfNonNull(att, aOut, "content_type");
+                    slimAtt.add(aOut);
+                }
+            }
+            out.set("attachments", slimAtt);
+        }
+        copyIfNonNull(msg, out, "message_reference");
+        return out;
+    }
+
+    private static JsonNode stripNoisyFields(JsonNode node) {
+        if (node.isObject()) {
+            ObjectNode clean = MAPPER.createObjectNode();
+            for (var entry : node.properties()) {
+                String k = entry.getKey();
+                JsonNode v = entry.getValue();
+                if (NOISY_NESTED_FIELDS.contains(k)) {
+                    continue;
+                }
+                if ("spoiler".equals(k) && v.isBoolean() && !v.asBoolean()) {
+                    continue;
+                }
+                if ("description".equals(k) && v.isNull()) {
+                    continue;
+                }
+                clean.set(k, stripNoisyFields(v));
+            }
+            return clean;
+        }
+        if (node.isArray()) {
+            ArrayNode cleanArr = MAPPER.createArrayNode();
+            for (JsonNode child : node) {
+                cleanArr.add(stripNoisyFields(child));
+            }
+            return cleanArr;
+        }
+        return node;
+    }
+
+    private static void copyIfPresent(JsonNode src, ObjectNode dst, String field) {
+        if (src.has(field)) {
+            dst.set(field, src.get(field));
+        }
+    }
+
+    private static void copyIfNonNull(JsonNode src, ObjectNode dst, String field) {
+        if (src.has(field) && !src.get(field).isNull()) {
+            dst.set(field, src.get(field));
         }
     }
 

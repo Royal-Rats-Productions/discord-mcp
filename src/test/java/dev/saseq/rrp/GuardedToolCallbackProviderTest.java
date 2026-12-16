@@ -45,6 +45,8 @@ class GuardedToolCallbackProviderTest {
                 fakeCallback("get_message_raw"),
                 fakeCallback("read_messages_raw"),
                 fakeCallback("edit_components_v2"),
+                fakeCallback("pin_message"),
+                fakeCallback("unpin_message"),
                 fakeCallback("delete_channel"),
                 fakeCallback("unknown_future_tool")
         );
@@ -56,9 +58,11 @@ class GuardedToolCallbackProviderTest {
         assertEquals("ok:get_message_raw", cbs[1].call("{\"channelId\":\"ch-100\",\"messageId\":\"1\"}"));
         assertEquals("ok:read_messages_raw", cbs[2].call("{\"channelId\":\"ch-100\"}"));
         assertThrows(IllegalStateException.class, () -> cbs[3].call("{\"channelId\":\"ch-100\",\"messageId\":\"1\"}"));
-        assertThrows(IllegalStateException.class, () -> cbs[4].call("{\"guildId\":\"100\"}"));
+        assertThrows(IllegalStateException.class, () -> cbs[4].call("{\"channelId\":\"ch-100\",\"messageId\":\"1\"}"));
+        assertThrows(IllegalStateException.class, () -> cbs[5].call("{\"channelId\":\"ch-100\",\"messageId\":\"1\"}"));
+        assertThrows(IllegalStateException.class, () -> cbs[6].call("{\"guildId\":\"100\"}"));
         // Fail-closed for unknown tools
-        assertThrows(IllegalStateException.class, () -> cbs[5].call("{\"guildId\":\"100\"}"));
+        assertThrows(IllegalStateException.class, () -> cbs[7].call("{\"guildId\":\"100\"}"));
     }
 
     @Test

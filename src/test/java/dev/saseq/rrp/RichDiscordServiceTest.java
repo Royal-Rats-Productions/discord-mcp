@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,17 +59,35 @@ class RichDiscordServiceTest {
     }
 
     @Test
-    void sendComponentsV2LoadsFromFileWithBom(@TempDir Path tempDir) throws IOException {
+    void sendComponentsV2ExtractsTopLevelMessageIdEvenWhenMediaIdAppearsFirst(@TempDir Path tempDir) throws IOException {
+        nextResponseBody.set("{\"type\":0,\"flags\":32768,\"components\":[{\"type\":17,\"id\":1,\"components\":[{\"type\":12,\"id\":2,\"items\":[{\"media\":{\"id\":\"1582694301597565042\"}}]}]}],\"id\":\"1582694301597565040\",\"channel_id\":\"123456\"}");
         Path jsonFile = tempDir.resolve("container.json");
         Files.writeString(jsonFile, "\uFEFF[{\"type\":17,\"components\":[{\"type\":10,\"content\":\"Hi\"}]}]", StandardCharsets.UTF_8);
 
         String result = service.sendComponentsV2("123456", null, null, jsonFile.toString());
 
-        assertTrue(result.contains("Message ID: 999"));
+        assertTrue(result.contains("Message ID: 1582694301597565040"));
+        assertFalse(result.contains("1582694301597565042"));
         assertEquals("POST", lastMethod.get());
         assertEquals("/channels/123456/messages", lastUri.get());
         assertTrue(lastBody.get().contains("\"flags\":32768"));
         assertTrue(lastBody.get().contains("\"type\":17"));
+    }
+
+    @Test
+    void pinAndUnpinMessageSendPutAndDelete() {
+        nextStatus = 204;
+        nextResponseBody.set("");
+
+        String pinResult = service.pinMessage("123456", "789012");
+        assertEquals("PUT", lastMethod.get());
+        assertEquals("/channels/123456/pins/789012", lastUri.get());
+        assertTrue(pinResult.contains("pinned successfully"));
+
+        String unpinResult = service.unpinMessage("123456", "789012");
+        assertEquals("DELETE", lastMethod.get());
+        assertEquals("/channels/123456/pins/789012", lastUri.get());
+        assertTrue(unpinResult.contains("unpinned successfully"));
     }
 
     @Test
@@ -107,26 +126,35 @@ class RichDiscordServiceTest {
     }
 
     @Test
-    void getMessageRawReturnsRawDiscordJson() {
-        nextResponseBody.set("{\"id\":\"789012\",\"flags\":32768,\"embeds\":[{\"title\":\"Old\"}],\"components\":[{\"type\":17}]}");
+    void getMessageRawSlimsNoisyFieldsByDefaultAndPreservesFullWhenRequested() {
+        String noisy = "{\"id\":\"789012\",\"channel_id\":\"123456\",\"content\":\"\",\"mentions\":[],\"tts\":false,\"pinned\":false,\"flags\":32768,\"author\":{\"id\":\"1\",\"username\":\"Bot\",\"bot\":true,\"collectibles\":{\"nameplate\":\"x\"},\"avatar_decoration_data\":null},\"embeds\":[{\"title\":\"Old\",\"image\":{\"url\":\"https://x/a.png\",\"proxy_url\":\"https://proxy/a.png\",\"placeholder\":\"abc\"}}],\"components\":[{\"type\":17,\"spoiler\":false,\"components\":[{\"type\":12,\"items\":[{\"media\":{\"url\":\"https://x/b.png\",\"proxy_url\":\"https://proxy/b.png\",\"content_scan_metadata\":{\"version\":4}},\"description\":null,\"spoiler\":false}]}]}]}";
+        nextResponseBody.set(noisy);
 
-        String raw = service.getMessageRaw("123456", "789012");
-
+        String slim = service.getMessageRaw("123456", "789012", false);
         assertEquals("GET", lastMethod.get());
         assertEquals("/channels/123456/messages/789012", lastUri.get());
-        assertTrue(raw.contains("\"flags\":32768"));
-        assertTrue(raw.contains("\"title\":\"Old\""));
+        assertTrue(slim.contains("\"flags\":32768"));
+        assertTrue(slim.contains("\"title\":\"Old\""));
+        assertFalse(slim.contains("collectibles"));
+        assertFalse(slim.contains("proxy_url"));
+        assertFalse(slim.contains("content_scan_metadata"));
+        assertFalse(slim.contains("placeholder"));
+        assertFalse(slim.contains("\"mentions\""));
+
+        String full = service.getMessageRaw("123456", "789012", true);
+        assertEquals(noisy, full);
     }
 
     @Test
     void readMessagesRawSupportsLimitAndCursor() {
-        nextResponseBody.set("[{\"id\":\"1\"},{\"id\":\"2\"}]");
+        nextResponseBody.set("[{\"id\":\"1\",\"content\":\"hello\",\"mentions\":[]},{\"id\":\"2\",\"content\":\"world\",\"mentions\":[]}]");
 
-        String raw = service.readMessagesRaw("123456", "10", "555555", null, null);
+        String raw = service.readMessagesRaw("123456", "10", "555555", null, null, false);
 
         assertEquals("GET", lastMethod.get());
         assertEquals("/channels/123456/messages?limit=10&before=555555", lastUri.get());
-        assertEquals("[{\"id\":\"1\"},{\"id\":\"2\"}]", raw);
+        assertTrue(raw.contains("\"id\":\"1\""));
+        assertFalse(raw.contains("\"mentions\""));
     }
 
     @Test
@@ -138,8 +166,10 @@ class RichDiscordServiceTest {
         assertThrows(IllegalArgumentException.class, () ->
                 service.editComponentsV2("bad-id", "789", "[]", null, null));
         assertThrows(IllegalArgumentException.class, () ->
-                service.readMessagesRaw("123456", "101", null, null, null));
+                service.readMessagesRaw("123456", "101", null, null, null, false));
         assertThrows(IllegalArgumentException.class, () ->
-                service.readMessagesRaw("123456", "10", "111", "222", null));
+                service.readMessagesRaw("123456", "10", "111", "222", null, false));
+        assertThrows(IllegalArgumentException.class, () ->
+                AuditService.parseSnapshotDetail("invalid"));
     }
 }

@@ -3,7 +3,7 @@
   "displayName": "Discord MCP (RRP)",
   "description": "Local Discord MCP server (Royal Rats Productions fork of SaseQ/discord-mcp) with server snapshots, Audit Log, Components V2, per-server bot profiles, and write guardrails.",
   "logo": "assets/logo.svg",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "repository": "https://github.com/Royal-Rats-Productions/discord-mcp",
   "disabled": true,
   "suggestedPrompts": [

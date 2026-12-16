@@ -44,17 +44,19 @@ All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
 
 - **One-call server auditing & multi-server visibility:**
   - `list_servers` — list all guilds the bot is a member of, with member counts and `[DEFAULT]` marker.
-  - `get_server_snapshot` — export a full structural snapshot (metadata, roles with key permissions, categories, channels, and `permission overwrites`) in a single call.
+  - `get_server_snapshot` — export a structural snapshot (metadata, roles, categories, channels, and `permission overwrites`) in a single call. Defaults to `detail="compact"` (~8-10x fewer tokens by trimming default flags and deduplicating category overwrites); also supports `structure` and `full`.
   - `get_audit_log` — read recent Discord Audit Log entries with optional `limit` and `actionType` filter.
 - **Rich Discord formatting, raw message inspection & per-server branding:**
   - `send_components_v2` — send Discord Components V2 payloads (`flags: 32768`, Containers, Sections, Thumbnails, Separators, etc.) from inline `componentsJson` or a local `componentsFilePath`, with optional local file attachments (`attachment://<filename>`).
   - `edit_components_v2` — edit existing bot-authored Components V2 messages in place (`PATCH`, `flags: 32768`) from inline JSON or a local `.json` file without deleting or breaking jump links.
-  - `get_message_raw` / `read_messages_raw` — fetch raw Discord API v10 JSON for messages (full V1 `embeds`, Components V2 `components`, `flags`, `attachments`, and `webhook_id`), while standard `read_messages` / `get_message` also summarize embeds and mark V2 payloads.
+  - `get_message_raw` / `read_messages_raw` — fetch Discord API v10 JSON for messages (full V1 `embeds`, Components V2 `components`, `flags`, `attachments`, and `webhook_id`). Slim by default (~50-65% smaller payloads); set `full=true` for untouched Discord JSON. Standard `read_messages` / `get_message` also summarize embeds and mark V2 payloads.
+  - `pin_message` / `unpin_message` — pin or unpin messages in text, announcement, and thread channels.
   - `update_bot_guild_profile` — update the bot's per-server `nick`, `bio`, `avatar`, and `banner` via `PATCH /guilds/{guildId}/members/@me`.
-- **Stealth presence & Java-level write guardrails:**
+- **Stealth presence, context optimization & Java-level write guardrails:**
   - `DISCORD_STATUS` — sets JDA presence on startup (`INVISIBLE` by default; supports `ONLINE`, `IDLE`, `DO_NOT_DISTURB`, `INVISIBLE`).
   - `DISCORD_READ_ONLY` (`true`/`false`) — fail-closed flag that blocks every mutating tool in Java.
   - `DISCORD_WRITABLE_GUILDS` — comma-separated allowlist of guild IDs where write tools are permitted (resolves `channelId -> guildId` automatically; all other guilds stay strictly read-only).
+  - `DISCORD_TOOL_GROUPS` — optional comma-separated allowlist of tool groups (`core`, `messages`, `channels`, `roles`, `moderation`, `webhooks`, `extras`, or `all`) to cut MCP tool-schema context overhead in clients without lazy loading.
 - **Antigravity plugin bundle & local build script:**
   - [`antigravity-plugin/`](./antigravity-plugin/) — ready-to-use local plugin template for Google Antigravity (STDIO over Java, custom SVG logo, and built-in confirmation safety rules).
   - [`scripts/rebuild.ps1`](./scripts/rebuild.ps1) — one-command Windows rebuild and deploy into the local Antigravity plugin folder.
@@ -66,6 +68,7 @@ All RRP extensions live in `dev.saseq.rrp` to keep upstream merges clean:
 | `DISCORD_STATUS` | `INVISIBLE` | Bot Gateway status on startup: `INVISIBLE`, `ONLINE`, `IDLE`, or `DO_NOT_DISTURB`. |
 | `DISCORD_READ_ONLY` | `false` | When `true`, blocks all non-read-only tools at the Java layer. |
 | `DISCORD_WRITABLE_GUILDS` | *(empty)* | Comma-separated guild IDs allowed for mutating tools. When empty, all guilds are writable (unless `DISCORD_READ_ONLY=true`). |
+| `DISCORD_TOOL_GROUPS` | *(empty = all)* | Optional comma-separated tool groups (`core`, `messages`, `channels`, `roles`, `moderation`, `webhooks`, `extras`) to reduce MCP schema context usage. |
 
 ### Google Antigravity Plugin (Quick Start)
 
@@ -524,8 +527,10 @@ Remote MCP Connector:
 - [`get_audit_log`](): Read recent Discord server Audit Log entries with optional limit and `actionType` filter
 - [`send_components_v2`](): Send a Discord Components V2 message (`flags: 32768`) from inline `componentsJson` or `componentsFilePath` with optional local file attachments
 - [`edit_components_v2`](): Edit an existing bot-authored Discord Components V2 message in place (`PATCH`, `flags: 32768`) from inline `componentsJson` or `componentsFilePath`
-- [`get_message_raw`](): Fetch raw Discord API v10 JSON for a single message (including embeds, Components V2 payloads, flags, and `webhook_id`)
-- [`read_messages_raw`](): Fetch raw Discord API v10 JSON array of channel messages (including embeds and Components V2 payloads, supports `count` 1-100 and `before`/`after`/`around`)
+- [`get_message_raw`](): Fetch Discord API v10 JSON for a single message (slim by default; set `full=true` for untouched JSON)
+- [`read_messages_raw`](): Fetch Discord API v10 JSON array of channel messages (slim by default; supports `count` 1-100, `before`/`after`/`around`, and `full=true`)
+- [`pin_message`](): Pin a message in a text, announcement, or thread channel
+- [`unpin_message`](): Unpin a message in a text, announcement, or thread channel
 - [`update_bot_guild_profile`](): Update the bot's per-server `nick`, `bio`, `avatar`, and `banner`
 
 > If `DISCORD_GUILD_ID` is set, the `guildId` parameter becomes optional for all tools above.

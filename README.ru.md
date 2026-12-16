@@ -44,17 +44,19 @@
 
 - **Аудит и работа с несколькими серверами:**
   - `list_servers` — список всех серверов, на которых находится бот (с числом участников и меткой `[DEFAULT]`).
-  - `get_server_snapshot` — полный структурный слепок сервера за один вызов (метаданные, роли с ключевыми правами, категории, каналы и все `permission overwrites`).
+  - `get_server_snapshot` — структурный слепок сервера за один вызов. По умолчанию `detail="compact"` (экономит ~8–10× токенов за счёт сжатия дефолтов и схлопывания прав категорий); также доступны `structure` и `full`.
   - `get_audit_log` — чтение журнала аудита сервера с опциональным лимитом (`1–100`) и фильтром по `actionType`.
 - **Оформление, чтение сырого JSON и локальный профиль бота:**
   - `send_components_v2` — отправка сообщений в формате **Discord Components V2** (`flags: 32768`, `Container`, `Section`, `Thumbnail`, `Separator` и т.д.) из строки `componentsJson` или локального файла `componentsFilePath` с опциональными вложениями (`attachment://<имя_файла>`).
   - `edit_components_v2` — редактирование уже отправленных ботом сообщений Components V2 на месте (`PATCH`, `flags: 32768`) из JSON-строки или локального `.json` файла без переотправки и поломки ссылок.
-  - `get_message_raw` / `read_messages_raw` — выгрузка сырого Discord API v10 JSON сообщений (включая V1 `embeds`, V2 `components`, `flags`, `attachments` и `webhook_id`); обычные `read_messages` / `get_message` также выводят сводку по `embeds` и метку Components V2.
+  - `get_message_raw` / `read_messages_raw` — выгрузка Discord API v10 JSON сообщений (V1 `embeds`, V2 `components`, `flags`, `attachments`, `webhook_id`). По умолчанию включён `slim`-режим (минус ~50–65% мусорных метаданных); `full=true` вернёт нетронутый ответ Discord.
+  - `pin_message` / `unpin_message` — закрепление и открепление сообщений в текстовых, новостных каналах и ветках.
   - `update_bot_guild_profile` — смена локального профиля бота на конкретном сервере (`nick`, `bio`, `avatar`, `banner` через `PATCH /guilds/{guildId}/members/@me`).
-- **Невидимый статус и защита от записи на уровне Java:**
+- **Невидимый статус, экономия контекста и защита от записи на уровне Java:**
   - `DISCORD_STATUS` — статус бота при подключении к Gateway (`INVISIBLE` по умолчанию; поддерживаются `ONLINE`, `IDLE`, `DO_NOT_DISTURB`, `INVISIBLE`).
   - `DISCORD_READ_ONLY` (`true`/`false`) — жёсткий режим «только чтение» (fail-closed: блокирует все мутирующие инструменты в Java).
   - `DISCORD_WRITABLE_GUILDS` — белый список ID серверов через запятую, куда разрешена запись (автоматически резолвит `guildId`, `serverId`, `channelId`, `forumChannelId`, `categoryId`, `threadId`, `postId` и `roleId`; все остальные серверы остаются строго read-only).
+  - `DISCORD_TOOL_GROUPS` — опциональный список групп инструментов через запятую (`core`, `messages`, `channels`, `roles`, `moderation`, `webhooks`, `extras`, `all`), чтобы не загружать лишние схемы в контекст клиента.
 - **Готовый плагин для Antigravity и скрипт сборки:**
   - [`antigravity-plugin/`](./antigravity-plugin/) — готовый шаблон локального плагина для Google Antigravity (STDIO на локальной Java, векторная иконка и встроенные правила подтверждения перед изменениями).
   - [`scripts/rebuild.ps1`](./scripts/rebuild.ps1) — пересборка JAR с прогоном юнит-тестов и деплоем в папку плагина одной командой.
@@ -70,6 +72,7 @@
 | `DISCORD_STATUS` | `INVISIBLE` | Статус бота в Discord: `INVISIBLE`, `ONLINE`, `IDLE`, `DO_NOT_DISTURB`. |
 | `DISCORD_READ_ONLY` | `false` | При `true` блокирует любые мутирующие инструменты на уровне Java. |
 | `DISCORD_WRITABLE_GUILDS` | *(пусто)* | ID серверов через запятую, где разрешена запись. Если пусто — запись разрешена везде (если не включён `DISCORD_READ_ONLY=true`). |
+| `DISCORD_TOOL_GROUPS` | *(пусто = все)* | Список групп инструментов через запятую (`core`, `messages`, `channels`, `roles`, `moderation`, `webhooks`, `extras`) для экономии контекста. |
 
 ---
 

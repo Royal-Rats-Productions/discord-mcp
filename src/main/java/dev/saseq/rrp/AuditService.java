@@ -41,6 +41,24 @@ public class AuditService {
             Permission.VIEW_AUDIT_LOGS
     );
 
+    private static final EnumSet<Permission> COMPACT_OVERWRITE_PERMISSIONS = EnumSet.of(
+            Permission.VIEW_CHANNEL,
+            Permission.MESSAGE_SEND,
+            Permission.MESSAGE_SEND_IN_THREADS,
+            Permission.MESSAGE_HISTORY,
+            Permission.MESSAGE_ATTACH_FILES,
+            Permission.MESSAGE_EMBED_LINKS,
+            Permission.USE_APPLICATION_COMMANDS,
+            Permission.VOICE_CONNECT,
+            Permission.VOICE_SPEAK,
+            Permission.ADMINISTRATOR,
+            Permission.MANAGE_CHANNEL,
+            Permission.MANAGE_PERMISSIONS,
+            Permission.MANAGE_WEBHOOKS,
+            Permission.MESSAGE_MANAGE,
+            Permission.MESSAGE_MENTION_EVERYONE
+    );
+
     private final JDA jda;
 
     @Value("${DISCORD_GUILD_ID:}")
@@ -93,16 +111,21 @@ public class AuditService {
 
     @Tool(
             name = "get_server_snapshot",
-            description = "Export a complete structural snapshot of a Discord server in one call: metadata, roles with key permissions, categories, channels, and permission overwrites"
+            description = "Export a structural snapshot of a Discord server in one call: metadata, roles, categories, channels, and permission overwrites. detail='compact' (default) trims default flags and deduplicates category overwrites (~8-10x fewer tokens); use detail='structure' (no overwrites) or detail='full'."
     )
     public String getServerSnapshot(
-            @ToolParam(description = "Discord server ID (optional if DISCORD_GUILD_ID is set)", required = false) String guildId
+            @ToolParam(description = "Discord server ID (optional if DISCORD_GUILD_ID is set)", required = false) String guildId,
+            @ToolParam(description = "Output verbosity: 'compact' (default, key overwrites & deduplicated), 'structure' (channels/roles only, no overwrites), or 'full' (every raw permission)", required = false) String detail
     ) {
         Guild guild = resolveGuild(guildId);
+        String mode = parseSnapshotDetail(detail);
+        boolean fullMode = "full".equals(mode);
+        boolean includeOverwrites = !"structure".equals(mode);
+
         Member owner = guild.retrieveOwner().complete();
 
         StringBuilder sb = new StringBuilder();
-        sb.append("# Server Snapshot: ").append(guild.getName()).append("\n");
+        sb.append("# Server Snapshot: ").append(guild.getName()).append(" [").append(mode).append("]\n");
         sb.append("- ID: `").append(guild.getId()).append("`\n");
         sb.append("- Owner: ").append(owner != null ? owner.getUser().getName() + " (`" + owner.getId() + "`)" : "unknown").append("\n");
         sb.append("- Members: ").append(guild.getMemberCount())
@@ -123,11 +146,17 @@ public class AuditService {
                     .map(Permission::getName)
                     .collect(Collectors.joining(", "));
             sb.append("- [pos ").append(role.getPosition()).append("] **").append(role.getName())
-                    .append("** (`").append(role.getId()).append("`)")
-                    .append(" | color=").append(colorHex)
-                    .append(" | hoist=").append(role.isHoisted())
-                    .append(" | mention=").append(role.isMentionable())
-                    .append(" | rawPerms=").append(role.getPermissionsRaw());
+                    .append("** (`").append(role.getId()).append("`)");
+            if (fullMode) {
+                sb.append(" | color=").append(colorHex)
+                        .append(" | hoist=").append(role.isHoisted())
+                        .append(" | mention=").append(role.isMentionable())
+                        .append(" | rawPerms=").append(role.getPermissionsRaw());
+            } else {
+                if (!"none".equals(colorHex)) sb.append(" | ").append(colorHex);
+                if (role.isHoisted()) sb.append(" | hoist");
+                if (role.isMentionable()) sb.append(" | mention");
+            }
             if (!keyPerms.isEmpty()) {
                 sb.append(" | key=[").append(keyPerms).append("]");
             }
@@ -142,11 +171,11 @@ public class AuditService {
                         || catCh.getParentCategory() == null)
                 .toList();
 
-        sb.append("## Channels & Permission Overwrites\n");
+        sb.append(includeOverwrites ? "## Channels & Permission Overwrites\n" : "## Channels\n");
         if (!uncategorized.isEmpty()) {
             sb.append("### (No Category)\n");
             for (GuildChannel ch : uncategorized) {
-                appendChannelLine(sb, ch, "  ");
+                appendChannelLine(sb, ch, null, "  ", includeOverwrites, fullMode);
             }
         }
 
@@ -154,26 +183,57 @@ public class AuditService {
         for (Category category : guild.getCategories()) {
             sb.append("### Category: ").append(category.getName())
                     .append(" (`").append(category.getId()).append("`)\n");
-            appendOverwrites(sb, category, "  ");
+            if (includeOverwrites) {
+                appendOverwrites(sb, category, null, "  ", fullMode);
+            }
             for (GuildChannel child : category.getChannels()) {
-                appendChannelLine(sb, child, "  ");
+                appendChannelLine(sb, child, category, "  ", includeOverwrites, fullMode);
             }
         }
 
         return sb.toString().trim();
     }
 
-    private void appendChannelLine(StringBuilder sb, GuildChannel ch, String indent) {
+    static String parseSnapshotDetail(String detail) {
+        if (detail == null || detail.isBlank()) {
+            return "compact";
+        }
+        String normalized = detail.trim().toLowerCase();
+        return switch (normalized) {
+            case "compact", "structure", "full" -> normalized;
+            default -> throw new IllegalArgumentException(
+                    "Unknown detail mode '" + detail + "'. Supported values: compact, structure, full.");
+        };
+    }
+
+    private void appendChannelLine(
+            StringBuilder sb,
+            GuildChannel ch,
+            Category parentCategory,
+            String indent,
+            boolean includeOverwrites,
+            boolean fullMode
+    ) {
         sb.append(indent).append("- [").append(ch.getType().name()).append("] ")
                 .append(ch.getName()).append(" (`").append(ch.getId()).append("`)\n");
-        if (ch instanceof IPermissionContainer permContainer) {
-            appendOverwrites(sb, permContainer, indent + "  ");
+        if (includeOverwrites && ch instanceof IPermissionContainer permContainer) {
+            appendOverwrites(sb, permContainer, parentCategory, indent + "  ", fullMode);
         }
     }
 
-    private void appendOverwrites(StringBuilder sb, IPermissionContainer container, String indent) {
+    private void appendOverwrites(
+            StringBuilder sb,
+            IPermissionContainer container,
+            Category parentCategory,
+            String indent,
+            boolean fullMode
+    ) {
         List<PermissionOverride> overrides = container.getPermissionOverrides();
         if (overrides.isEmpty()) {
+            return;
+        }
+        if (!fullMode && parentCategory != null && hasIdenticalOverwrites(overrides, parentCategory.getPermissionOverrides())) {
+            sb.append(indent).append("• (same overwrites as category)\n");
             return;
         }
         for (PermissionOverride po : overrides) {
@@ -185,8 +245,8 @@ public class AuditService {
                 Member m = po.getMember();
                 target = "Member:" + (m != null ? m.getUser().getName() : po.getId()) + " (`" + po.getId() + "`)";
             }
-            String allowed = po.getAllowed().stream().map(Permission::getName).collect(Collectors.joining(", "));
-            String denied = po.getDenied().stream().map(Permission::getName).collect(Collectors.joining(", "));
+            String allowed = formatPermissionSet(po.getAllowed(), fullMode);
+            String denied = formatPermissionSet(po.getDenied(), fullMode);
             sb.append(indent).append("• ").append(target);
             if (!allowed.isEmpty()) {
                 sb.append(" | ALLOW: [").append(allowed).append("]");
@@ -196,6 +256,43 @@ public class AuditService {
             }
             sb.append("\n");
         }
+    }
+
+    private static boolean hasIdenticalOverwrites(List<PermissionOverride> a, List<PermissionOverride> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        Map<String, String> mapA = a.stream().collect(Collectors.toMap(
+                PermissionOverride::getId,
+                po -> po.getAllowedRaw() + ":" + po.getDeniedRaw(),
+                (x, y) -> x
+        ));
+        for (PermissionOverride po : b) {
+            String sig = po.getAllowedRaw() + ":" + po.getDeniedRaw();
+            if (!sig.equals(mapA.get(po.getId()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String formatPermissionSet(EnumSet<Permission> perms, boolean fullMode) {
+        if (perms.isEmpty()) {
+            return "";
+        }
+        if (fullMode) {
+            return perms.stream().map(Permission::getName).collect(Collectors.joining(", "));
+        }
+        List<String> keyNames = perms.stream()
+                .filter(COMPACT_OVERWRITE_PERMISSIONS::contains)
+                .map(Permission::getName)
+                .toList();
+        int hidden = perms.size() - keyNames.size();
+        if (keyNames.isEmpty()) {
+            return "+" + hidden + " other";
+        }
+        String joined = String.join(", ", keyNames);
+        return hidden > 0 ? joined + ", +" + hidden + " other" : joined;
     }
 
     @Tool(
